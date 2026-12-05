@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aerial Survey Flight Planner</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/web/app.css">
+<script>window.TOKEN = "__TOKEN__"; window.BUILD = "__BUILD__";</script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7.5V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-7L10 5H5a2 2 0 0 0-2 2.5z"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8M12 17.2v.1"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+  <symbol id="i-tri" viewBox="0 0 24 24"><path d="M12 5 20 19H4z"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-7L10 5H5a2 2 0 0 0-2 2.5z"/><path d="M12 11v5M9.5 13.5h5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 21.5 20h-19z"/><path d="M12 10v4.5M12 17.3v.1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3.5 7.5 7 11M3.5 7.5H17M17 13l3.5 3.5L17 20M20.5 16.5H7"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3.5 16.5 16.5 3.5l4 4-13 13-4-4zM8.5 11.5l2 2M11.5 8.5l1.5 1.5M14.5 5.5l2 2"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="brand">
+    <img class="logo" src="/web/icon.svg" alt="" aria-hidden="true">
+    <div class="brand-t"><h1>Flight Planner</h1></div>
+  </div>
+  <div class="file" id="fileChip" hidden></div>
+  <div class="stats" id="stats"></div>
+  <div class="sp"></div>
+  <div class="busy" id="busy" hidden><i></i><span>Planning…</span></div>
+  <button class="btn" id="openBtn" title="Open an area of interest (Ctrl+O)"><svg><use href="#i-open"/></svg>Open</button>
+  <button class="btn primary" id="exportBtn" title="Write the flight plan (Ctrl+S)" disabled><svg><use href="#i-export"/></svg>Export</button>
+  <button class="btn icon ghost" id="themeBtn" title="Light / dark"><svg><use href="#i-sun"/></svg></button>
+  <button class="btn icon ghost" id="helpBtn" title="How the plan is made (F1)"><svg><use href="#i-help"/></svg></button>
+</header>
+
+<main>
+  <!-- left: the input and the parameters -->
+  <section class="pane" id="leftPane">
+    <div class="scroll" id="params">
+      <div class="sec" id="aoiSec">
+        <div class="sec-h"><h2>Area of interest</h2><span class="sp"></span>
+          <div class="seg sm" id="aoiAll" hidden><button data-v="all">All</button><button data-v="none">None</button></div>
+          <button class="btn ghost sm" id="aoiClear" title="Clear loaded areas of interest" hidden>Clear</button>
+        </div>
+        <div class="aoi-empty" id="aoiEmpty">Open a KML, KMZ, Shapefile, GeoJSON, GeoPackage, GPX or CSV file, or drop it on the window.</div>
+        <div class="aoi-list" id="aoiList"></div>
+        <div class="notes" id="srcNotes"></div>
+      </div>
+      <div class="sec fold" data-sec="segments">
+        <button class="sec-h" type="button"><svg class="chev"><use href="#i-chev"/></svg><h2>Segments</h2><span class="sum" id="sum-segments"></span></button>
+        <div class="sec-b" id="segFields"></div>
+      </div>
+      <div class="sec fold" data-sec="control">
+        <button class="sec-h" type="button"><svg class="chev"><use href="#i-chev"/></svg><h2>Ground control</h2><span class="sum" id="sum-control"></span></button>
+        <div class="sec-b" id="ctlFields"></div>
+      </div>
+      <div class="sec fold" data-sec="base">
+        <button class="sec-h" type="button"><svg class="chev"><use href="#i-chev"/></svg><h2>RTK base</h2><span class="sum" id="sum-base"></span></button>
+        <div class="sec-b" id="baseFields"></div>
+      </div>
+      <div class="sec fold" data-sec="flight">
+        <button class="sec-h" type="button"><svg class="chev"><use href="#i-chev"/></svg><h2>Flight check</h2><span class="sum" id="sum-flight"></span></button>
+        <div class="sec-b"><div id="flightFields"></div><div class="readout" id="flightReadout"></div></div>
+      </div>
+      <div class="sec foot">
+        <button class="btn ghost sm" id="resetBtn">Reset to defaults</button>
+        <span class="build" id="buildInfo"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- centre: the map -->
+  <section class="pane map-pane" id="mapPane">
+    <canvas id="map"></canvas>
+    <div class="map-tools tl">
+      <button class="btn icon glass-btn" id="fitBtn" title="Zoom to the plan (F)"><svg><use href="#i-fit"/></svg></button>
+      <button class="btn icon glass-btn" id="measureBtn" aria-pressed="false" title="Measure distance on the map (M)"><svg><use href="#i-ruler"/></svg></button>
+      <div class="vsep"></div>
+      <button class="btn glass-btn" id="addGcpBtn" aria-pressed="false" title="Click the map to add a GCP (G)" disabled><img class="sym" src="/web/icons/gcp.png" alt="">GCP</button>
+      <button class="btn glass-btn" id="addQcBtn" aria-pressed="false" title="Click the map to add a QC point (Q)" disabled><img class="sym" src="/web/icons/qc.png" alt="">QC</button>
+      <div class="vsep"></div>
+      <button class="btn icon glass-btn" id="undoBtn" title="Undo the last point edit (Ctrl+Z)" disabled><svg><use href="#i-undo"/></svg></button>
+      <button class="btn icon glass-btn" id="redoBtn" title="Redo (Ctrl+Y)" disabled><svg><use href="#i-redo"/></svg></button>
+      <button class="btn glass-btn" id="clearPinsBtn" title="Put every moved, added or removed point back to automatic" hidden></button>
+    </div>
+    <div class="map-tools tr">
+      <details class="more" id="baseMenu">
+        <summary class="btn glass-btn bm-btn" title="Basemap"><span id="baseName">Imagery</span><svg class="chev"><use href="#i-chev"/></svg></summary>
+        <div class="menu down right bm-list" id="baseList"></div>
+      </details>
+      <details class="more" id="layersMenu">
+        <summary class="btn icon glass-btn" title="Layers"><svg><use href="#i-layers"/></svg></summary>
+        <div class="menu down right form" id="layerList"></div>
+      </details>
+    </div>
+    <div class="map-tools zoom">
+      <button class="btn icon glass-btn" id="zinBtn" title="Zoom in"><svg><use href="#i-plus"/></svg></button>
+      <button class="btn icon glass-btn" id="zoutBtn" title="Zoom out"><svg><use href="#i-minus"/></svg></button>
+    </div>
+    <div class="legend glass" id="legend"></div>
+    <div class="mapbar">
+      <span class="coords" id="coords"></span>
+      <span class="scale" id="scale"><i></i><b></b></span>
+      <span class="attrib" id="attrib"></span>
+    </div>
+    <div class="tip glass" id="tip" hidden></div>
+    <div class="hint glass" id="modeHint" hidden></div>
+    <div class="ctx glass" id="ctx" hidden></div>
+    <div class="pt-card glass" id="ptCard" hidden></div>
+    <div class="empty" id="empty"><div class="empty-card glass">
+      <img class="big logo" src="/web/icon.svg" alt="" aria-hidden="true">
+      <h3>Open an area of interest</h3>
+      <p>The scope of work as KML, KMZ, Shapefile (.shp or zipped), GeoJSON, GeoPackage, GPX or a CSV of corner points.
+        It is cut into flight segments, with GCP and QC points laid out for each.</p>
+      <div class="row-btns">
+        <button class="btn primary" id="emptyOpen"><svg><use href="#i-open"/></svg>Open a file…</button>
+        <button class="btn" id="emptySample" hidden>Use the sample area</button>
+      </div>
+      <p class="small">Or drop the file anywhere on this window.</p>
+    </div></div>
+    <div class="progress" id="progress"><i></i></div>
+  </section>
+
+  <!-- right: results -->
+  <section class="pane" id="rightPane">
+    <div class="pane-h">
+      <div class="seg" id="tabSeg"><button data-v="segments">Segments</button><button data-v="points">Points</button><button data-v="export">Export</button></div>
+    </div>
+    <div class="tab" id="tab-segments">
+      <div class="tab-bar">
+        <div class="seg sm" id="segFilter"><button data-v="all">All</button><button data-v="check" title="Segments with a warning">To check</button><button data-v="open" title="Not marked as reviewed yet">To review</button><button data-v="edited" title="With points moved, added or removed by hand">Edited</button></div>
+        <span class="sp"></span>
+        <div class="rv-prog" id="rvProg" title="Segments marked as reviewed"><span></span><i><b></b></i></div>
+      </div>
+      <div class="tab-search" id="segSearchBar" hidden><input id="segSearch" type="text" placeholder="Filter segments by name…" spellcheck="false" aria-label="Filter segments"></div>
+      <div class="tbl-wrap"><table class="tbl" id="segTable"><thead></thead><tbody></tbody></table></div>
+      <div class="detail" id="segDetail"></div>
+    </div>
+    <div class="tab" id="tab-points" hidden>
+      <div class="tab-bar">
+        <div class="seg sm" id="ptFilter"><button data-v="all">All</button><button data-v="gcp">GCP</button><button data-v="qc">QC</button><button data-v="base">Base</button><button data-v="edited" title="Moved, added or removed by hand">Edited</button></div>
+        <span class="sp"></span>
+        <label class="opt" title="Grid system of the easting / northing column"><select id="ptCrs"></select></label>
+        <button class="btn icon ghost" id="copyPts" title="Copy the table with lat / lon and easting / northing (paste into Excel)"><svg><use href="#i-copy"/></svg></button>
+      </div>
+      <div class="tab-search" id="ptSearchBar" hidden><input id="ptSearch" type="text" placeholder="Filter points by name or segment…" spellcheck="false" aria-label="Filter points"></div>
+      <div class="tbl-wrap"><table class="tbl" id="ptTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="tab" id="tab-export" hidden>
+      <div class="scroll pad">
+        <div class="field"><label for="exFolder">Folder</label>
+          <div class="pick"><input id="exFolder" spellcheck="false" placeholder="Choose a folder"><button class="btn" id="exBrowse">Browse…</button></div></div>
+        <div class="field"><label for="exName">File name start</label><input id="exName" spellcheck="false"></div>
+        <div class="field"><label>Write</label><div class="checks" id="exOutputs"></div></div>
+        <div class="field two">
+          <div><label for="exCrs">Easting / northing in</label><select id="exCrs"></select></div>
+          <div><label for="exLayout">CSV columns</label><select id="exLayout"><option value="full">Full</option><option value="standard">Name, Type, E, N, lat, lon</option><option value="simple">Name, E, N, lat, lon</option></select></div>
+        </div>
+        <p class="cap">Point files carry both: latitude / longitude (WGS 84) and easting / northing in the grid above.</p>
+        <p class="cap" id="exInfo"></p>
+        <div class="ex-go"><button class="btn primary wide" id="exGo" disabled><svg><use href="#i-export"/></svg>Export the plan</button></div>
+        <div class="ex-result" id="exResult" hidden></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="drop" id="drop" hidden><div><svg><use href="#i-open"/></svg>Drop to open</div></div>
+<div class="toasts" id="toasts"></div>
+<div class="modal" id="modal" hidden><div class="dlg glass" role="dialog" aria-modal="true"><div class="dlg-body" id="dlgBody"></div><div class="dlg-btns" id="dlgBtns"></div></div></div>
+
+<script src="/web/engine.js"></script>
+<script src="/web/app.js"></script>
+</body>
+</html>

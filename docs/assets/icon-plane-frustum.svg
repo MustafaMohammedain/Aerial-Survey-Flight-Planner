@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Aerial Survey Flight Planner">
+  <title>Aerial Survey Flight Planner</title>
+  <!-- Survey area boundary -->
+  <path d="M29.5 9.5 H14.5 Q10 9.5 9.3 14 L6.5 49.5 Q6.1 54 10.6 54.5 L46.5 55.5 Q50.8 55.6 51.8 52"
+        fill="none" stroke="#b6c0cb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Boustrophedon flight path aligned to plane -->
+  <path d="M16 44.5 H26 A6.5 6.5 0 0 0 26 31.5 H20.5 A6.5 6.5 0 0 1 20.5 18.5 H28.5"
+        fill="none" stroke="#fa1228" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="16" cy="44.5" r="3.8" fill="#fa1228"/>
+  <!-- Camera frustum projecting down from plane onto ground footprint -->
+  <polygon points="48,20.5 58.5,40.5 51,46.8 36.5,42" fill="#fa1228" fill-opacity="0.16"/>
+  <path d="M48 20.5 L36.5 42 M48 20.5 L51 46.8 M48 20.5 L58.5 40.5" fill="none" stroke="#b6c0cb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="44,35.8 58.5,40.5 51,46.8 36.5,42" fill="#fa1228" fill-opacity="0.28" stroke="#fa1228" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Survey plane along top track -->
+  <path d="M61 15.5 C61 13.8 58.2 13.2 53.8 13.2 L46.5 4.5 H42.8 L46.4 13.2 H40.5 L37.8 9.8 H35.4 L37.3 15.5 L35.4 21.2 H37.8 L40.5 17.8 H46.4 L42.8 26.5 H46.5 L53.8 17.8 C58.2 17.8 61 17.2 61 15.5 Z"
+        fill="#fa1228" stroke="#fa1228" stroke-width="0.8" stroke-linejoin="round"/>
+</svg>
