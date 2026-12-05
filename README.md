@@ -24,7 +24,8 @@
   <a href="#how-it-works">How It Works</a> ·
   <a href="#exports">Exports</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="ROADMAP.md">Roadmap</a>
+  <a href="ROADMAP.md">Roadmap</a> ·
+  <a href="docs/qgis-plugin-roadmap.md">QGIS Plugin Roadmap</a>
 </p>
 
 ---

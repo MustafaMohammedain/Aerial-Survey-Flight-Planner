@@ -28,6 +28,8 @@ This file tracks the prioritized development plan, pending enhancements, and the
    - Optional user-supplied XYZ tile template URL or API key setting for high-volume commercial deployments beyond Esri/OSM fair-use public endpoints.
 7. **Optional Divide Polygon Modes (`mode: count`, `layout: strips`)**
    - Expose fixed block-count splitting (`N` equal-area blocks regardless of target area) and 1D parallel strip slicing under **Segments → Advanced**.
+8. **QGIS Plugin Port (3.44 LTR & 4.x / Qt6)**
+   - See [docs/qgis-plugin-roadmap.md](docs/qgis-plugin-roadmap.md) for the pure-Python core port audit, `QgsProcessingProvider` design, local OSGeo4W QGIS 4 testing plan, and `metadata.txt` draft.
 
 ---
 
