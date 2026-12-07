@@ -698,7 +698,7 @@ def read_geojson_bytes(data, name):
         if g:
             try:
                 walk(g)
-            except (ValueError, TypeError, IndexError) as exc:
+            except (ValueError, TypeError, IndexError):
                 items.append((_pick_name(attrs), attrs, [], [], []))
                 continue
         items.append((_pick_name(attrs), attrs, polys, lines, points))

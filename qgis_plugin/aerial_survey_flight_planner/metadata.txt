@@ -1,0 +1,44 @@
+[general]
+name=Aerial Survey Flight Planner
+qgisMinimumVersion=3.22
+qgisMaximumVersion=4.99
+description=Split UAV survey AOIs into compact flight blocks with automated GCPs, QC check points, D-RTK bases, and DJI Pilot 2 StandardKML export (QGIS 3 & 4).
+version=0.2.0
+author=Mustafa Mohammedain
+email=mustafzadk@gmail.com
+about=Aerial Survey Flight Planner partitions complex UAV survey polygons and corridor routes into compact, equal-area flyable segments and lays out ground control networks automatically using a pure-Python analytical engine with zero external dependencies.
+
+    Key features:
+    - Equal-area 2D compact flight blocks with concave bend-zone decomposition (L-, U-, and dog-leg shapes), strip balancing, 4-way aligned cuts, and exact inter-block overlap.
+    - Linear corridor planning with swath buffering, max-length splitting, alternating zig-zag GCPs, and sharp bend reinforcement.
+    - Automated GCP framing with shared edge/junction points, dynamic spacing, and shape-dependent center anchor (anchors 4+ GCP compact blocks while skipping elongated shapes).
+    - Interior QC check points constrained inside the GCP hull, plus Welzl minimum-enclosing-circle D-RTK base station siting.
+    - Built-in camera presets (Zenmuse P1, Mavic 3E, Matrice 4E, Phantom 4 RTK) with GSD, line spacing, and flight-time estimates.
+    - Optional controller export writing byte-clean DJI Pilot 2 StandardKML polygons and PSD93 / WGS 84 UTM control point CSV/KML tables.
+    - Pure Python; works across QGIS 3.22+ (Qt5) and QGIS 4.x (Qt6).
+changelog=0.2.0:
+    - Fixed: built-in styling never applied to Processing outputs (post-processors were garbage-collected with the algorithm clone).
+    - Built-in styling now matches the Web UI and controller KML: adjacency-coloured blocks, red GCP triangles (ringed when shared), cyan QC targets, amber D-RTK squares.
+    - Block labels show name, area (km²) and flight minutes, placed clear of the points; blocks with checks get a red dashed outline and a warning mark.
+    - Engine: no crash on tiny/flat polygons; self-crossing outlines are reported instead of hanging; deterministic tie-breaking keeps plans identical to the desktop app.
+    - New Plane + Frustum icon.
+    - New D-RTK coverage (range circle) layer and optional Processing output.
+    - Styles are saved into GeoPackage outputs (or a .qml sidecar for Shapefiles) so they reopen styled.
+    - New menu action: Apply Plan Styling to Selected Layer(s); new Processing option to turn auto-styling off.
+    - Fixed: re-planning left orphaned memory layers in the project.
+    - Fixed: Processing dialog no longer writes exports to a temp folder when no export folder is set.
+    - New fields: color (blocks/cores) and seg_count (control points).
+    0.1.0:
+    - Initial experimental QGIS 3.22+ / QGIS 4.x Processing plugin release.
+    - Native QgsProcessingProvider emitting Flight Blocks, Control Points (GCP & QC), D-RTK Bases, Core Cuts, and Preview Flight Lines.
+    - Includes shape-dependent center GCP anchoring and optional DJI Pilot 2 StandardKML / controller CSV/KML export.
+category=Vector
+icon=icon.png
+tags=uav,drone,photogrammetry,flight planner,gcp,qc,dji pilot 2,kml,rtk,polygon divider,survey,processing,qgis4
+hasProcessingProvider=yes
+experimental=True
+deprecated=False
+homepage=https://github.com/MustafaMohammedain/aerial-survey-flight-planner#readme
+repository=https://github.com/MustafaMohammedain/aerial-survey-flight-planner
+tracker=https://github.com/MustafaMohammedain/aerial-survey-flight-planner/issues
+license=MIT

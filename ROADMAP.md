@@ -18,9 +18,9 @@ This file tracks the prioritized development plan, pending enhancements, and the
 
 3. **Product Naming (`Aerial Survey Flight Planner`)**
    - Currently using `Aerial Survey Flight Planner` for the window title, documentation, and repository branding with compact `Flight Planner` in the app top bar. Expand or unify package/folder naming if desired later.
-4. **Logo Variation Backup (`B+. Plane + Frustum`)**
-   - Currently using **B. Plane + Path** (`flightplanner/web/icon.svg`).
-   - Alternate **B+. Plane + Frustum** (adding a Leica-style camera frustum below the aircraft) is stored in [`docs/assets/icon-plane-frustum.svg`](docs/assets/icon-plane-frustum.svg) if you ever choose to switch.
+4. **Logo Variation Backup (`B. Plane + Path`)**
+   - Currently using **B+. Plane + Frustum** (`flightplanner/web/icon.svg`, source in [`docs/assets/icon-plane-frustum.svg`](docs/assets/icon-plane-frustum.svg)).
+   - The previous **B. Plane + Path** logo is kept in [`docs/assets/icon-plane-path.svg`](docs/assets/icon-plane-path.svg) if you ever switch back.
 5. **Outer AOI Boundary Buffer / Margin (`engine.js`, `app.js`)**
    - Currently `Overlap between segments` expands internal cuts between adjacent segments only; the outer AOI perimeter remains exact (unless `Regularise outlines` expands concave notches outward).
    - Add an optional **Outer boundary margin (m)** setting under **Segments → Advanced** to preserve sidelap/end-lap along outer AOI boundaries.

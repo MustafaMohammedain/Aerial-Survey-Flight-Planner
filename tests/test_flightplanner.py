@@ -463,7 +463,7 @@ class TestServerReading(unittest.TestCase):
             # valid init
             c, data = call("POST", "/api/init", json.dumps({"page": "p1"}).encode(), {"X-Token": app.TOKEN})
             self.assertEqual(c, 200)
-            self.assertEqual(json.loads(data)["version"], "1.0.0")
+            self.assertEqual(json.loads(data)["version"], "1.0.1")
             # /api/bye flushes pending settings and preserves negative multi-monitor x
             bye_path = "/api/bye?t=%s&page=p1&w=1400&h=900&x=-800&y=100" % app.TOKEN
             c, data = call("POST", bye_path, json.dumps({"params": {"area": 1.25}}).encode())

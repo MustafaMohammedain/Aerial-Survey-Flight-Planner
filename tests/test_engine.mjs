@@ -570,4 +570,13 @@ test('v1.1 regressions: acute thin diamond, unshared repulsion, center anchor, a
     { shared: false, maxLen: 2000, overlap: 40 }, [{ id: 'mp', kind: 'gcp', lon: midPt[0], lat: midPt[1] }]);
   const mp = pCor.points.find(p => p.pin === 'mp');
   assert.ok(!mp || mp.segs.length <= 1, 'unshared corridor manual GCP must not be shared across segments');
+
+  // 7. Rectangular block (aspect 2.0 <= 2.5): interior 5th GCP sits right near the geometric centroid
+  const rCore = E.normalize([[[0, 0], [600, 0], [600, 1200], [0, 1200]]]);
+  const pRect = E.plan([{ id: 'r1', index: 0, name: 'Rect', geom: 'polygon', include: true, parts: [[ll(rCore[0])]] }],
+    { area: 0.8, mode: 'target', minGcp: 5, minQc: 2, shared: false, centerGcp: true });
+  const rGcps = pRect.points.filter(p => p.kind === 'gcp').map(p => fr.fwd(p.lon, p.lat));
+  assert.equal(rGcps.length, 5);
+  const midGcp = rGcps.reduce((best, p) => E.boundaryDist(p, rCore) > E.boundaryDist(best, rCore) ? p : best, rGcps[0]);
+  assert.ok(Math.hypot(midGcp[0] - 300, midGcp[1] - 600) < 25, `rectangular middle GCP drifted (${midGcp[0].toFixed(1)}, ${midGcp[1].toFixed(1)})`);
 });

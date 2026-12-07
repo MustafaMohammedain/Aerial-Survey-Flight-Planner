@@ -1,14 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Flight Planner">
-  <title>Flight Planner</title>
-  <!-- Survey area boundary (cool silver-grey, matching GeoTools family) -->
-  <path d="M31 10 H15 Q10.5 10 9.8 14.4 L6.8 49.4 Q6.4 54 11 54.5 L47.5 55.5 Q52 55.6 52.6 51.2 L54 37.5"
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Aerial Survey Flight Planner">
+  <title>Aerial Survey Flight Planner</title>
+  <!-- Survey area boundary -->
+  <path d="M29.5 9.5 H14.5 Q10 9.5 9.3 14 L6.5 49.5 Q6.1 54 10.6 54.5 L46.5 55.5 Q50.8 55.6 51.8 52"
         fill="none" stroke="#b6c0cb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Continuous boustrophedon flight path in signature crimson -->
-  <path d="M17.5 45.5 H31 A6.5 6.5 0 0 0 31 32.5 H22 A6.5 6.5 0 0 1 22 19.5 H27.5"
-        fill="none" stroke="#fa1228" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Start waypoint / control node -->
-  <circle cx="17.5" cy="45.5" r="3.9" fill="#fa1228"/>
-  <!-- Geometric survey plane -->
-  <path d="M61 19.5 C61 17.6 58 16.8 53 16.8 L44.5 6.2 H40.5 L44.7 16.8 H38.5 L35.4 12.7 H32.8 L35 19.5 L32.8 26.3 H35.4 L38.5 22.2 H44.7 L40.5 32.8 H44.5 L53 22.2 C58 22.2 61 21.4 61 19.5 Z"
-        fill="#fa1228" stroke="#fa1228" stroke-width="1" stroke-linejoin="round"/>
+  <!-- Boustrophedon flight path aligned to plane -->
+  <path d="M16 44.5 H26 A6.5 6.5 0 0 0 26 31.5 H20.5 A6.5 6.5 0 0 1 20.5 18.5 H28.5"
+        fill="none" stroke="#fa1228" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="16" cy="44.5" r="3.8" fill="#fa1228"/>
+  <!-- Camera frustum projecting down from plane onto ground footprint -->
+  <polygon points="48,20.5 58.5,40.5 51,46.8 36.5,42" fill="#fa1228" fill-opacity="0.16"/>
+  <path d="M48 20.5 L36.5 42 M48 20.5 L51 46.8 M48 20.5 L58.5 40.5" fill="none" stroke="#b6c0cb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="44,35.8 58.5,40.5 51,46.8 36.5,42" fill="#fa1228" fill-opacity="0.28" stroke="#fa1228" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Survey plane along top track -->
+  <path d="M61 15.5 C61 13.8 58.2 13.2 53.8 13.2 L46.5 4.5 H42.8 L46.4 13.2 H40.5 L37.8 9.8 H35.4 L37.3 15.5 L35.4 21.2 H37.8 L40.5 17.8 H46.4 L42.8 26.5 H46.5 L53.8 17.8 C58.2 17.8 61 17.2 61 15.5 Z"
+        fill="#fa1228" stroke="#fa1228" stroke-width="0.8" stroke-linejoin="round"/>
 </svg>

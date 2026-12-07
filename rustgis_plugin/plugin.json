@@ -1,0 +1,1009 @@
+{
+  "id": "aerial-survey-flight-planner",
+  "name": "Aerial Survey Flight Planner",
+  "version": "1.0.1",
+  "description": "Partition UAV survey AOIs and corridors into compact equal-area flight blocks with automated GCPs, QC check points, D-RTK bases, and DJI Pilot 2 StandardKML export.",
+  "author": "Mustafa Mohammedain",
+  "homepage": "https://github.com/MustafaMohammedain/aerial-survey-flight-planner",
+  "license": "MIT",
+  "abi": 1,
+  "runtime": "process",
+  "python": {
+    "version": "3.12"
+  },
+  "run": ["python", "main.py"],
+  "minRustgisVersion": "0.6.0",
+  "permissions": ["files", "edit"],
+  "tools": [
+    {
+      "id": "plan-survey-mission",
+      "name": "Plan Survey Mission",
+      "summary": "Partition polygon or route AOIs into equal-area flight blocks with shared GCPs, interior QC points, D-RTK base stations, preview flight lines, and optional DJI Pilot 2 StandardKML export.",
+      "toolbox": "Aerial Survey Flight Planner",
+      "params": [
+        {
+          "name": "input",
+          "label": "Input AOI layer (polygons or route lines)",
+          "kind": "vectorLayer",
+          "required": true
+        },
+        {
+          "name": "name_field",
+          "label": "AOI name field (optional)",
+          "kind": "field",
+          "required": false
+        },
+        {
+          "name": "segment_area_km2",
+          "label": "Target segment size (km2)",
+          "kind": "number",
+          "default": 0.8
+        },
+        {
+          "name": "size_rule",
+          "label": "Segment sizing rule",
+          "kind": "choice",
+          "choices": ["target", "min", "max"],
+          "default": "target"
+        },
+        {
+          "name": "overlap_m",
+          "label": "Overlap between segments (m)",
+          "kind": "number",
+          "default": 20
+        },
+        {
+          "name": "max_len_m",
+          "label": "Longest side of a segment (m)",
+          "kind": "number",
+          "default": 2000
+        },
+        {
+          "name": "cut_azimuth_deg",
+          "label": "Cut direction azimuth (deg, -1 = Auto)",
+          "kind": "number",
+          "default": -1
+        },
+        {
+          "name": "bend_zones",
+          "label": "Decompose bent shapes into orientation zones",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "align_cuts",
+          "label": "Line up cuts across strips (4-way junctions)",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "offcut_pct",
+          "label": "Join offcuts smaller than (% of target size)",
+          "kind": "number",
+          "default": 30
+        },
+        {
+          "name": "regularize_tol_m",
+          "label": "Outline regularisation max move-out (m, 0 = off)",
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "name": "gcps_per_seg",
+          "label": "GCPs per segment",
+          "kind": "number",
+          "default": 3
+        },
+        {
+          "name": "qcs_per_seg",
+          "label": "QC check points per segment",
+          "kind": "number",
+          "default": 1
+        },
+        {
+          "name": "shared_gcps",
+          "label": "Share GCPs between neighbouring segments",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "shared_per_edge",
+          "label": "Shared GCPs per common edge",
+          "kind": "number",
+          "default": 2
+        },
+        {
+          "name": "center_gcp",
+          "label": "Anchor GCP in centre (compact blocks with 4+ GCPs)",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "gcp_density",
+          "label": "Minimum GCP density floor (per km2, 0 = off)",
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "name": "qc_ratio",
+          "label": "One QC point per N GCPs (0 = off)",
+          "kind": "number",
+          "default": 5
+        },
+        {
+          "name": "gcp_apart_m",
+          "label": "Min GCP spacing (m, -1 = Auto, 0 = Off, >0 = Fixed)",
+          "kind": "number",
+          "default": -1
+        },
+        {
+          "name": "inset_m",
+          "label": "Distance from AOI edge (m)",
+          "kind": "number",
+          "default": 60
+        },
+        {
+          "name": "base_range_km",
+          "label": "D-RTK base range (km, 0 = disable)",
+          "kind": "number",
+          "default": 2.0
+        },
+        {
+          "name": "camera",
+          "label": "Camera preset",
+          "kind": "choice",
+          "choices": [
+            "Zenmuse P1 (35 mm)",
+            "Zenmuse P1 (24 mm)",
+            "Zenmuse P1 (50 mm)",
+            "Mavic 3 Enterprise",
+            "Matrice 4E",
+            "Phantom 4 RTK"
+          ],
+          "default": "Zenmuse P1 (35 mm)"
+        },
+        {
+          "name": "altitude_m",
+          "label": "Flight altitude (m AGL)",
+          "kind": "number",
+          "default": 100
+        },
+        {
+          "name": "front_overlap_pct",
+          "label": "Front overlap (%)",
+          "kind": "number",
+          "default": 80
+        },
+        {
+          "name": "side_overlap_pct",
+          "label": "Side overlap (%)",
+          "kind": "number",
+          "default": 70
+        },
+        {
+          "name": "max_speed_ms",
+          "label": "Max flight speed (m/s)",
+          "kind": "number",
+          "default": 15
+        },
+        {
+          "name": "grid_crs",
+          "label": "Controller grid Easting/Northing CRS",
+          "kind": "choice",
+          "choices": [
+            "WGS 84 / UTM (auto zone)",
+            "PSD93 / UTM 40N (EPSG:3440)",
+            "PSD93 / UTM 39N (EPSG:3439)"
+          ],
+          "default": "WGS 84 / UTM (auto zone)"
+        },
+        {
+          "name": "include_flight_lines",
+          "label": "Emit preview flight lines layer",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "include_core_cuts",
+          "label": "Emit core segment cuts layer (without overlap)",
+          "kind": "bool",
+          "default": false
+        },
+        {
+          "name": "max_blocks",
+          "label": "Safety cap on estimated blocks (0 = up to 2000)",
+          "kind": "number",
+          "default": 500
+        },
+        {
+          "name": "export_folder",
+          "label": "Export folder for DJI Pilot 2 KML & CSV (optional)",
+          "kind": "text",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "id": "plan-corridor",
+      "name": "Plan Corridor / Route",
+      "summary": "Buffer route lines into swath corridors, split into max-length sorties with overlap, and place alternating zig-zag GCPs, bend reinforcement, QC points, and D-RTK bases.",
+      "toolbox": "Aerial Survey Flight Planner",
+      "params": [
+        {
+          "name": "input",
+          "label": "Input route layer (lines)",
+          "kind": "vectorLayer",
+          "required": true
+        },
+        {
+          "name": "name_field",
+          "label": "Route name field (optional)",
+          "kind": "field",
+          "required": false
+        },
+        {
+          "name": "corridor_width_m",
+          "label": "Corridor swath width (m)",
+          "kind": "number",
+          "default": 100
+        },
+        {
+          "name": "max_len_m",
+          "label": "Maximum sortie length (m)",
+          "kind": "number",
+          "default": 2000
+        },
+        {
+          "name": "overlap_m",
+          "label": "Overlap between sorties (m)",
+          "kind": "number",
+          "default": 20
+        },
+        {
+          "name": "gcp_spacing_m",
+          "label": "Zig-zag GCP spacing (m)",
+          "kind": "number",
+          "default": 400
+        },
+        {
+          "name": "bend_angle_deg",
+          "label": "Extra GCP at bends sharper than (deg)",
+          "kind": "number",
+          "default": 25
+        },
+        {
+          "name": "gcps_per_seg",
+          "label": "Minimum GCPs per sortie",
+          "kind": "number",
+          "default": 3
+        },
+        {
+          "name": "qcs_per_seg",
+          "label": "QC check points per sortie",
+          "kind": "number",
+          "default": 1
+        },
+        {
+          "name": "shared_gcps",
+          "label": "Share GCPs across sortie boundaries",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "inset_m",
+          "label": "Edge inset from corridor boundary (m)",
+          "kind": "number",
+          "default": 60
+        },
+        {
+          "name": "base_range_km",
+          "label": "D-RTK base range (km, 0 = disable)",
+          "kind": "number",
+          "default": 2.0
+        },
+        {
+          "name": "camera",
+          "label": "Camera preset",
+          "kind": "choice",
+          "choices": [
+            "Zenmuse P1 (35 mm)",
+            "Zenmuse P1 (24 mm)",
+            "Zenmuse P1 (50 mm)",
+            "Mavic 3 Enterprise",
+            "Matrice 4E",
+            "Phantom 4 RTK"
+          ],
+          "default": "Zenmuse P1 (35 mm)"
+        },
+        {
+          "name": "altitude_m",
+          "label": "Flight altitude (m AGL)",
+          "kind": "number",
+          "default": 100
+        },
+        {
+          "name": "front_overlap_pct",
+          "label": "Front overlap (%)",
+          "kind": "number",
+          "default": 80
+        },
+        {
+          "name": "side_overlap_pct",
+          "label": "Side overlap (%)",
+          "kind": "number",
+          "default": 70
+        },
+        {
+          "name": "max_speed_ms",
+          "label": "Max flight speed (m/s)",
+          "kind": "number",
+          "default": 15
+        },
+        {
+          "name": "grid_crs",
+          "label": "Controller grid Easting/Northing CRS",
+          "kind": "choice",
+          "choices": [
+            "WGS 84 / UTM (auto zone)",
+            "PSD93 / UTM 40N (EPSG:3440)",
+            "PSD93 / UTM 39N (EPSG:3439)"
+          ],
+          "default": "WGS 84 / UTM (auto zone)"
+        },
+        {
+          "name": "include_flight_lines",
+          "label": "Emit corridor flight passes layer",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "max_blocks",
+          "label": "Safety cap on estimated sorties (0 = up to 2000)",
+          "kind": "number",
+          "default": 500
+        },
+        {
+          "name": "export_folder",
+          "label": "Export folder for DJI Pilot 2 KML & CSV (optional)",
+          "kind": "text",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "id": "plan-from-file",
+      "name": "Plan Mission from File",
+      "summary": "Read a KML, KMZ, Shapefile (.shp/.zip), GeoJSON, GeoPackage, GPX, or CSV file directly, plan flight blocks & control points, and optionally export DJI Pilot 2 StandardKMLs.",
+      "toolbox": "Aerial Survey Flight Planner",
+      "params": [
+        {
+          "name": "input",
+          "label": "AOI file (KML, KMZ, SHP, ZIP, GeoJSON, GPKG, GPX, CSV)",
+          "kind": "file",
+          "mode": "path",
+          "required": true,
+          "extensions": ["kml", "kmz", "shp", "zip", "geojson", "json", "gpkg", "gpx", "csv", "txt"]
+        },
+        {
+          "name": "projected_crs",
+          "label": "Fallback CRS for projected CSV or unprojected SHP",
+          "kind": "choice",
+          "choices": [
+            "PSD93 / UTM 40N (EPSG:3440)",
+            "PSD93 / UTM 39N (EPSG:3439)",
+            "WGS 84 / UTM 40N (EPSG:32640)",
+            "WGS 84 / UTM 39N (EPSG:32639)",
+            "WGS 84 / UTM (auto / geographic)"
+          ],
+          "default": "PSD93 / UTM 40N (EPSG:3440)"
+        },
+        {
+          "name": "segment_area_km2",
+          "label": "Target segment size (km2)",
+          "kind": "number",
+          "default": 0.8
+        },
+        {
+          "name": "size_rule",
+          "label": "Segment sizing rule",
+          "kind": "choice",
+          "choices": ["target", "min", "max"],
+          "default": "target"
+        },
+        {
+          "name": "overlap_m",
+          "label": "Overlap between segments (m)",
+          "kind": "number",
+          "default": 20
+        },
+        {
+          "name": "max_len_m",
+          "label": "Longest side of a segment (m)",
+          "kind": "number",
+          "default": 2000
+        },
+        {
+          "name": "bend_zones",
+          "label": "Decompose bent shapes into orientation zones",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "align_cuts",
+          "label": "Line up cuts across strips (4-way junctions)",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "gcps_per_seg",
+          "label": "GCPs per segment",
+          "kind": "number",
+          "default": 3
+        },
+        {
+          "name": "qcs_per_seg",
+          "label": "QC check points per segment",
+          "kind": "number",
+          "default": 1
+        },
+        {
+          "name": "shared_gcps",
+          "label": "Share GCPs between neighbouring segments",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "center_gcp",
+          "label": "Anchor GCP in centre (compact blocks with 4+ GCPs)",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "base_range_km",
+          "label": "D-RTK base range (km, 0 = disable)",
+          "kind": "number",
+          "default": 2.0
+        },
+        {
+          "name": "camera",
+          "label": "Camera preset",
+          "kind": "choice",
+          "choices": [
+            "Zenmuse P1 (35 mm)",
+            "Zenmuse P1 (24 mm)",
+            "Zenmuse P1 (50 mm)",
+            "Mavic 3 Enterprise",
+            "Matrice 4E",
+            "Phantom 4 RTK"
+          ],
+          "default": "Zenmuse P1 (35 mm)"
+        },
+        {
+          "name": "altitude_m",
+          "label": "Flight altitude (m AGL)",
+          "kind": "number",
+          "default": 100
+        },
+        {
+          "name": "grid_crs",
+          "label": "Controller grid Easting/Northing CRS",
+          "kind": "choice",
+          "choices": [
+            "WGS 84 / UTM (auto zone)",
+            "PSD93 / UTM 40N (EPSG:3440)",
+            "PSD93 / UTM 39N (EPSG:3439)"
+          ],
+          "default": "WGS 84 / UTM (auto zone)"
+        },
+        {
+          "name": "include_flight_lines",
+          "label": "Emit preview flight lines layer",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "include_core_cuts",
+          "label": "Emit core segment cuts layer",
+          "kind": "bool",
+          "default": false
+        },
+        {
+          "name": "max_blocks",
+          "label": "Safety cap on estimated blocks (0 = up to 2000)",
+          "kind": "number",
+          "default": 500
+        },
+        {
+          "name": "export_folder",
+          "label": "Export folder for DJI Pilot 2 KML & CSV (optional)",
+          "kind": "text",
+          "default": ""
+        },
+        {
+          "name": "export_name",
+          "label": "Export file prefix (blank = input filename)",
+          "kind": "text",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "id": "flight-check",
+      "name": "Flight Check & GSD Calculator",
+      "summary": "Compute camera GSD, swath footprint, line/photo spacing, speed cap, estimated block count, and total flight duration for a vector AOI without modifying geometry.",
+      "toolbox": "Aerial Survey Flight Planner",
+      "params": [
+        {
+          "name": "input",
+          "label": "AOI layer (polygons or route lines)",
+          "kind": "vectorLayer",
+          "required": true
+        },
+        {
+          "name": "segment_area_km2",
+          "label": "Target segment size (km2)",
+          "kind": "number",
+          "default": 0.8
+        },
+        {
+          "name": "corridor_width_m",
+          "label": "Corridor swath width for line features (m)",
+          "kind": "number",
+          "default": 100
+        },
+        {
+          "name": "camera",
+          "label": "Camera preset",
+          "kind": "choice",
+          "choices": [
+            "Zenmuse P1 (35 mm)",
+            "Zenmuse P1 (24 mm)",
+            "Zenmuse P1 (50 mm)",
+            "Mavic 3 Enterprise",
+            "Matrice 4E",
+            "Phantom 4 RTK"
+          ],
+          "default": "Zenmuse P1 (35 mm)"
+        },
+        {
+          "name": "altitude_m",
+          "label": "Flight altitude (m AGL)",
+          "kind": "number",
+          "default": 100
+        },
+        {
+          "name": "front_overlap_pct",
+          "label": "Front overlap (%)",
+          "kind": "number",
+          "default": 80
+        },
+        {
+          "name": "side_overlap_pct",
+          "label": "Side overlap (%)",
+          "kind": "number",
+          "default": 70
+        },
+        {
+          "name": "max_speed_ms",
+          "label": "Max flight speed (m/s)",
+          "kind": "number",
+          "default": 15
+        },
+        {
+          "name": "turn_s",
+          "label": "Turn time at line end (s)",
+          "kind": "number",
+          "default": 6
+        },
+        {
+          "name": "overhead_min",
+          "label": "Take-off & landing overhead per block (min)",
+          "kind": "number",
+          "default": 2.5
+        },
+        {
+          "name": "custom_focal_mm",
+          "label": "Custom focal length (mm, 0 = use preset)",
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "name": "custom_sensor_w_mm",
+          "label": "Custom sensor width (mm, 0 = use preset)",
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "name": "custom_px_w",
+          "label": "Custom image width (px, 0 = use preset)",
+          "kind": "number",
+          "default": 0
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "id": "plan-active-layer",
+      "label": "Plan Active\nAOI",
+      "help": "Split the active (or selected) polygon/route layer into flight blocks with GCPs, QC points, D-RTK bases, and preview flight lines, style the layers on the map, and save for export.",
+      "icon": "buffer",
+      "params": "{\"layer\"?: \"string\", \"use_selection\"?: \"bool\", \"name_field\"?: \"string\", \"segment_area_km2\"?: \"number\", \"size_rule\"?: \"string\", \"overlap_m\"?: \"number\", \"max_len_m\"?: \"number\", \"cut_azimuth_deg\"?: \"number\", \"bend_zones\"?: \"bool\", \"align_cuts\"?: \"bool\", \"gcps_per_seg\"?: \"number\", \"qcs_per_seg\"?: \"number\", \"shared_gcps\"?: \"bool\", \"center_gcp\"?: \"bool\", \"base_range_km\"?: \"number\", \"camera\"?: \"string\", \"altitude_m\"?: \"number\", \"grid_crs\"?: \"string\", \"include_flight_lines\"?: \"bool\", \"include_core_cuts\"?: \"bool\", \"max_blocks\"?: \"number\", \"export_folder\"?: \"string\", \"zoom_to_result\"?: \"bool\"}",
+      "form": [
+        {
+          "name": "layer",
+          "label": "AOI vector layer (blank = active layer)",
+          "kind": "vectorLayer",
+          "required": false
+        },
+        {
+          "name": "use_selection",
+          "label": "Use selected features only when layer has a selection",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "name_field",
+          "label": "AOI name field (optional, blank = auto-detect)",
+          "kind": "text",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "segment_area_km2",
+          "label": "Target segment size (km2)",
+          "kind": "number",
+          "default": 0.8
+        },
+        {
+          "name": "size_rule",
+          "label": "Segment sizing rule",
+          "kind": "choice",
+          "choices": ["target", "min", "max"],
+          "default": "target"
+        },
+        {
+          "name": "overlap_m",
+          "label": "Overlap between segments (m)",
+          "kind": "number",
+          "default": 20
+        },
+        {
+          "name": "max_len_m",
+          "label": "Longest side of a segment (m)",
+          "kind": "number",
+          "default": 2000
+        },
+        {
+          "name": "cut_azimuth_deg",
+          "label": "Cut azimuth (deg, -1 = Auto)",
+          "kind": "number",
+          "default": -1
+        },
+        {
+          "name": "bend_zones",
+          "label": "Decompose bent shapes into orientation zones",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "align_cuts",
+          "label": "Line up cuts across strips (4-way junctions)",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "gcps_per_seg",
+          "label": "GCPs per segment",
+          "kind": "number",
+          "default": 3
+        },
+        {
+          "name": "qcs_per_seg",
+          "label": "QC check points per segment",
+          "kind": "number",
+          "default": 1
+        },
+        {
+          "name": "shared_gcps",
+          "label": "Share GCPs between neighbouring segments",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "center_gcp",
+          "label": "Anchor GCP in centre (compact blocks with 4+ GCPs)",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "base_range_km",
+          "label": "D-RTK base range (km, 0 = disable)",
+          "kind": "number",
+          "default": 2.0
+        },
+        {
+          "name": "camera",
+          "label": "Camera preset",
+          "kind": "choice",
+          "choices": [
+            "Zenmuse P1 (35 mm)",
+            "Zenmuse P1 (24 mm)",
+            "Zenmuse P1 (50 mm)",
+            "Mavic 3 Enterprise",
+            "Matrice 4E",
+            "Phantom 4 RTK"
+          ],
+          "default": "Zenmuse P1 (35 mm)"
+        },
+        {
+          "name": "altitude_m",
+          "label": "Flight altitude (m AGL)",
+          "kind": "number",
+          "default": 100
+        },
+        {
+          "name": "grid_crs",
+          "label": "Controller grid Easting/Northing CRS",
+          "kind": "choice",
+          "choices": [
+            "WGS 84 / UTM (auto zone)",
+            "PSD93 / UTM 40N (EPSG:3440)",
+            "PSD93 / UTM 39N (EPSG:3439)"
+          ],
+          "default": "WGS 84 / UTM (auto zone)"
+        },
+        {
+          "name": "include_flight_lines",
+          "label": "Add preview flight lines layer",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "include_core_cuts",
+          "label": "Add core segment cuts layer (without overlap)",
+          "kind": "bool",
+          "default": false
+        },
+        {
+          "name": "max_blocks",
+          "label": "Safety cap on estimated blocks (0 = up to 2000)",
+          "kind": "number",
+          "default": 500
+        },
+        {
+          "name": "export_folder",
+          "label": "Export folder for DJI Pilot 2 KML & CSV (optional)",
+          "kind": "text",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "zoom_to_result",
+          "label": "Zoom map to planned flight blocks",
+          "kind": "bool",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "export-last-plan",
+      "label": "Export DJI\nKML & CSV",
+      "help": "Export the latest planned flight blocks as DJI Pilot 2 StandardKML polygons, controller CSV/KML tables, GeoJSON, and plan settings.",
+      "icon": "bookmark",
+      "params": "{\"folder\"?: \"string\", \"plan_name\"?: \"string\", \"grid_crs\"?: \"string\", \"csv_layout\"?: \"string\", \"export_segments\"?: \"bool\", \"export_points_csv\"?: \"bool\", \"export_points_kml\"?: \"bool\", \"export_summary_csv\"?: \"bool\", \"export_geojson\"?: \"bool\", \"export_settings\"?: \"bool\", \"overwrite\"?: \"bool\"}",
+      "form": [
+        {
+          "name": "folder",
+          "label": "Output folder path (blank = temporary exports folder)",
+          "kind": "text",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "plan_name",
+          "label": "Plan file prefix (blank = use last plan name)",
+          "kind": "text",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "grid_crs",
+          "label": "Controller grid Easting/Northing CRS",
+          "kind": "choice",
+          "choices": [
+            "WGS 84 / UTM (auto zone)",
+            "PSD93 / UTM 40N (EPSG:3440)",
+            "PSD93 / UTM 39N (EPSG:3439)"
+          ],
+          "default": "WGS 84 / UTM (auto zone)"
+        },
+        {
+          "name": "csv_layout",
+          "label": "Control points CSV column layout",
+          "kind": "choice",
+          "choices": ["standard", "full", "simple"],
+          "default": "standard"
+        },
+        {
+          "name": "export_segments",
+          "label": "Export DJI Pilot 2 StandardKML segment polygons",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "export_points_csv",
+          "label": "Export control points CSV",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "export_points_kml",
+          "label": "Export control points KML",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "export_summary_csv",
+          "label": "Export segments summary CSV",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "export_geojson",
+          "label": "Export segments & points GeoJSON",
+          "kind": "bool",
+          "default": false
+        },
+        {
+          "name": "export_settings",
+          "label": "Export plan settings JSON",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "overwrite",
+          "label": "Overwrite existing files in folder",
+          "kind": "bool",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "inspect-aoi",
+      "label": "Inspect\nAOI Layer",
+      "help": "Inspect an open vector layer for feature counts, geometry types, total area/route length, estimated flight blocks, and recommended local UTM/PSD93 grid CRS.",
+      "icon": "info",
+      "params": "{\"layer\"?: \"string\", \"use_selection\"?: \"bool\", \"segment_area_km2\"?: \"number\"}",
+      "form": [
+        {
+          "name": "layer",
+          "label": "Vector layer (blank = active layer)",
+          "kind": "vectorLayer",
+          "required": false
+        },
+        {
+          "name": "use_selection",
+          "label": "Inspect selected features only when layer has a selection",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "segment_area_km2",
+          "label": "Reference segment size (km2) for block estimate",
+          "kind": "number",
+          "default": 0.8
+        }
+      ]
+    },
+    {
+      "id": "flight-calculator",
+      "label": "Flight\nCalculator",
+      "help": "Compute GSD, footprint width, line spacing, photo trigger spacing, and speed limit for any DJI camera preset or custom sensor.",
+      "icon": "stats",
+      "params": "{\"camera\"?: \"string\", \"altitude_m\"?: \"number\", \"front_overlap_pct\"?: \"number\", \"side_overlap_pct\"?: \"number\", \"max_speed_ms\"?: \"number\", \"custom_focal_mm\"?: \"number\", \"custom_sensor_w_mm\"?: \"number\", \"custom_px_w\"?: \"number\"}",
+      "form": [
+        {
+          "name": "camera",
+          "label": "Camera preset",
+          "kind": "choice",
+          "choices": [
+            "Zenmuse P1 (35 mm)",
+            "Zenmuse P1 (24 mm)",
+            "Zenmuse P1 (50 mm)",
+            "Mavic 3 Enterprise",
+            "Matrice 4E",
+            "Phantom 4 RTK"
+          ],
+          "default": "Zenmuse P1 (35 mm)"
+        },
+        {
+          "name": "altitude_m",
+          "label": "Flight altitude (m AGL)",
+          "kind": "number",
+          "default": 100
+        },
+        {
+          "name": "front_overlap_pct",
+          "label": "Front overlap (%)",
+          "kind": "number",
+          "default": 80
+        },
+        {
+          "name": "side_overlap_pct",
+          "label": "Side overlap (%)",
+          "kind": "number",
+          "default": 70
+        },
+        {
+          "name": "max_speed_ms",
+          "label": "Max flight speed (m/s)",
+          "kind": "number",
+          "default": 15
+        },
+        {
+          "name": "custom_focal_mm",
+          "label": "Custom focal length (mm, 0 = use preset)",
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "name": "custom_sensor_w_mm",
+          "label": "Custom sensor width (mm, 0 = use preset)",
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "name": "custom_px_w",
+          "label": "Custom image width (px, 0 = use preset)",
+          "kind": "number",
+          "default": 0
+        }
+      ]
+    },
+    {
+      "id": "add-last-plan-layers",
+      "label": "Reload Last\nPlan",
+      "help": "Reload the layers from the latest computed flight plan (blocks, control points, D-RTK bases, and flight lines) onto the current map.",
+      "icon": "add_data",
+      "params": "{\"include_flight_lines\"?: \"bool\", \"include_core_cuts\"?: \"bool\", \"zoom_to_result\"?: \"bool\"}",
+      "form": [
+        {
+          "name": "include_flight_lines",
+          "label": "Include preview flight lines layer",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "include_core_cuts",
+          "label": "Include core segment cuts layer",
+          "kind": "bool",
+          "default": false
+        },
+        {
+          "name": "zoom_to_result",
+          "label": "Zoom map to flight blocks",
+          "kind": "bool",
+          "default": true
+        }
+      ]
+    }
+  ],
+  "tab": {
+    "label": "Aerial Survey Flight Planner",
+    "groups": [
+      {
+        "label": "Map Workflow",
+        "items": ["plan-active-layer", "inspect-aoi", "export-last-plan", "add-last-plan-layers"]
+      },
+      {
+        "label": "Planning Tools",
+        "items": ["tool:plan-survey-mission", "tool:plan-corridor", "tool:plan-from-file"]
+      },
+      {
+        "label": "Flight Check",
+        "items": ["flight-calculator", "tool:flight-check"]
+      }
+    ]
+  }
+}

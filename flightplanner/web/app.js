@@ -2167,6 +2167,6 @@
     if (res.opened) loadSources(res.opened);
     if (document.fonts) document.fonts.ready.then(requestDraw);
   }
-  window.__fp = { S, V, toPx, merc, open: openFiles, selectSegment, selectPoint, step, get G() { return G; }, get busy() { return busy; } };     // for the automated UI test
+  window.__fp = { S, V, toPx, merc, open: openFiles, loadSources, selectSegment, selectPoint, step, get G() { return G; }, get busy() { return busy; } };     // for the automated UI test & QGIS bridge
   init();
 })();

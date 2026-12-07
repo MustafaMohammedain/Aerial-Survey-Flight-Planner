@@ -170,6 +170,30 @@
     return s / 2;
   }
   const polyArea = P => P.reduce((s, r) => s + ringArea(r), 0);
+  /* True when two non-adjacent edges of the polygon's rings properly cross (bowtie / figure-eight).
+     Sweep over x so ordinary AOIs with thousands of vertices stay fast. */
+  function selfCrosses(P) {
+    const E = [];
+    P.forEach((r, ri) => {
+      const n = r.length;
+      for (let k = 0; k < n; k++) { const a = r[k], b = r[(k + 1) % n]; E.push({ ri, k, n, a, b, x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]) }); }
+    });
+    E.sort((u, v) => u.x0 - v.x0);
+    const orient = (p, q, s) => (q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0]);
+    const active = [];
+    for (const e of E) {
+      for (let j = active.length - 1; j >= 0; j--) if (active[j].x1 < e.x0) { active[j] = active[active.length - 1]; active.pop(); }
+      const ey0 = Math.min(e.a[1], e.b[1]), ey1 = Math.max(e.a[1], e.b[1]);
+      for (const f of active) {
+        if (f.ri === e.ri && (Math.abs(f.k - e.k) === 1 || Math.abs(f.k - e.k) === e.n - 1)) continue;
+        if (ey1 < Math.min(f.a[1], f.b[1]) || Math.max(f.a[1], f.b[1]) < ey0) continue;
+        const d1 = orient(e.a, e.b, f.a), d2 = orient(e.a, e.b, f.b), d3 = orient(f.a, f.b, e.a), d4 = orient(f.a, f.b, e.b);
+        if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+      }
+      active.push(e);
+    }
+    return false;
+  }
   const multiArea = Ps => Ps.reduce((s, P) => s + polyArea(P), 0);
 
   function cleanLine(r, eps = 1e-9) {
@@ -949,6 +973,9 @@
     return best && best.pieces;
   }
 
+  /* Relative tolerance for ties: V8 and CPython differ in the last bits of sin/cos/atan2, so exact
+     ties (twin offcuts) must resolve by order, not by float noise, to keep both engines in step. */
+  const TIE = 1e-9;
   function absorb(pieces, o) {
     const lim = smallLimit(o), big = bigLimit(o);
     const skip = new Set();
@@ -956,7 +983,7 @@
       let target = -1;
       for (let i = 0; i < pieces.length; i++) {
         const p = pieces[i];
-        if (p.area < lim && !skip.has(p) && (target < 0 || p.area < pieces[target].area)) target = i;
+        if (p.area < lim && !skip.has(p) && (target < 0 || p.area < pieces[target].area - TIE * Math.max(1, pieces[target].area))) target = i;
       }
       if (target < 0) break;
       const p = pieces[target];
@@ -971,7 +998,7 @@
         if (maxDim(mb) > o.maxLen * 1.0001 && !(o.mode !== 'min' && ma > big)) continue;
         let sc = sh / Math.sqrt(p.area + 1e-9) - (bbArea(mb) - ma) / Math.max(ma, 1e-12) - 0.4 * ma / o.T;
         if (o.mode === 'max' && ma > big) sc -= 0.5;
-        if (sc > bestScore) { bestScore = sc; best = j; }
+        if (sc > bestScore + TIE) { bestScore = sc; best = j; }
       }
       if (best < 0) { skip.add(p); continue; }
       const q = pieces[best];
@@ -1556,6 +1583,7 @@
   // ============================================================================================
   const gcpNeed = (area, g) => Math.max(g.minGcp, g.density > 0 ? Math.round(g.density * area / 1e6) : 0);
   const OPEN_SIDE = 0.6;      // a block is framed when no part of it is farther than this x its width from its points' hull
+  const CENTER_ANCHOR_MAX_ASPECT = 2.5;
 
   /* boundary stretches polygons A and B have in common (edges on one line that overlap), chained */
   function commonEdges(A, B, tol = 0.05) {
@@ -1654,11 +1682,12 @@
     for (const p of core[0]) S.push(p);
     let c = centroid(core);
     if (!inPoly(c, core)) c = interiorPoint(core);
-    const mr = minRect(core), W = Math.max(1, Math.min(mr.w, mr.h));
+    const mr = minRect(core), W = Math.max(1, Math.min(mr.w, mr.h)), Lside = Math.max(1, Math.max(mr.w, mr.h));
+    const aspect = Lside / W;
     const ins = Math.min(g.inset, 0.15 * W);
     const insC = (g.shared || !hasNeighbor) ? ins : Math.min(Math.max(ins, g.overlap / 2 + 3), 0.35 * W);
     const f = Math.min(Math.max(insC, 0.15 * W), 0.35 * W);
-    return { core, S, c, W, f, h, A, ins, insC };
+    return { core, S, c, W, aspect, f, h, A, ins, insC };
   }
 
   function placeControl(P, segs, g, pins, sup = [], del = []) {
@@ -1767,20 +1796,25 @@
       }
       return null;
     };
-    /* Interior anchor GCP (pole of inaccessibility): deepest valid point inside block i, well clear
-       of existing GCPs, preventing vertical doming/bowling in blocks with 5+ GCPs. */
+    /* Shape-dependent interior anchor GCP: active on compact blocks (aspect <= 2.5) to prevent
+       vertical doming, skipped on narrow/elongated blocks where an interior point crowds sides. */
     const centerAnchor = (i, F, ap) => {
-      const { core, S, h, W } = geo[i];
+      if (geo[i].aspect > CENTER_ANCHOR_MAX_ASPECT) return null;
+      const { core, S, c, h, W } = geo[i];
       const taken = g.shared ? picked.filter(k => k.kind === 'gcp').map(k => k.p) : F.slice();
-      const score = x => {
-        if (!validOwn(i, x)) return -1;
+      const clearance = x => {
         let d = boundaryDist(x, core);
         for (const p of taken) d = Math.min(d, 0.75 * Math.sqrt(d2(x, p)));
         return d;
       };
-      let best = null, bs = -1;
-      for (const x of S) { const v = score(x); if (v > bs) { bs = v; best = x; } }
-      if (!best || bs < Math.min(geo[i].insC, 0.15 * W)) return null;
+      const score = x => validOwn(i, x) ? clearance(x) - 0.15 * Math.sqrt(d2(x, c)) : -1;
+      let best = null, bs = -Infinity;
+      for (const x of S.concat([c])) {
+        if (!validOwn(i, x)) continue;
+        const v = score(x);
+        if (v > bs) { bs = v; best = x; }
+      }
+      if (!best || clearance(best) < Math.min(geo[i].insC, 0.15 * W)) return null;
       // Already an existing GCP sitting near the interior center? No need for another.
       if (F.some(p => Math.sqrt(d2(p, best)) < Math.max(0.3 * W, Math.min(ap * 0.8, 0.45 * W)))) return null;
       for (let st = h / 3; st > h / 27; st /= 3) {
@@ -1788,7 +1822,9 @@
         while (moved) {
           moved = false;
           for (const [ox, oy] of [[st, 0], [-st, 0], [0, st], [0, -st], [st, st], [st, -st], [-st, st], [-st, -st]]) {
-            const x = [best[0] + ox, best[1] + oy], v = score(x);
+            const x = [best[0] + ox, best[1] + oy];
+            if (!validOwn(i, x)) continue;
+            const v = score(x);
             if (v > bs + 1e-9) { bs = v; best = x; moved = true; }
           }
         }
@@ -2466,6 +2502,8 @@
     }
     let P = normalize(rings.map(r => r.map(p => frame.fwd(p[0], p[1]))));
     if (!P.length) return { kind, frame, P, zones: [], segs: [], problem: 'not a valid polygon' };
+    if (selfCrosses(P)) return { kind, frame, P, zones: [], segs: [], problem: 'outline crosses itself; fix the geometry first (e.g. QGIS Fix geometries)' };
+    if (polyArea(P) < 1) return { kind, frame, P, zones: [], segs: [], problem: 'polygon has no area (under 1 m²)' };
     let reg = null;
     if (q.regular) {
       const A0 = polyArea(P), g = regularize(P, Math.max(5, +q.regTol || 50));

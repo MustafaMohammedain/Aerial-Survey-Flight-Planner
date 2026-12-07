@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 from . import __version__, readers, writers
 
 APP = "Flight Planner"
-BUILD = __version__ + "-2026-12-05"
+BUILD = __version__ + "-2026-12-07"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 SAMPLE = HERE.parent / "Guide & Sample" / "Topo_Requested_Area.kmz"

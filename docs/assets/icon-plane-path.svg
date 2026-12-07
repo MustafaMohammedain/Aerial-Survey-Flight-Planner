@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Flight Planner">
+  <title>Flight Planner</title>
+  <!-- Survey area boundary (cool silver-grey, matching GeoTools family) -->
+  <path d="M31 10 H15 Q10.5 10 9.8 14.4 L6.8 49.4 Q6.4 54 11 54.5 L47.5 55.5 Q52 55.6 52.6 51.2 L54 37.5"
+        fill="none" stroke="#b6c0cb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Continuous boustrophedon flight path in signature crimson -->
+  <path d="M17.5 45.5 H31 A6.5 6.5 0 0 0 31 32.5 H22 A6.5 6.5 0 0 1 22 19.5 H27.5"
+        fill="none" stroke="#fa1228" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Start waypoint / control node -->
+  <circle cx="17.5" cy="45.5" r="3.9" fill="#fa1228"/>
+  <!-- Geometric survey plane -->
+  <path d="M61 19.5 C61 17.6 58 16.8 53 16.8 L44.5 6.2 H40.5 L44.7 16.8 H38.5 L35.4 12.7 H32.8 L35 19.5 L32.8 26.3 H35.4 L38.5 22.2 H44.7 L40.5 32.8 H44.5 L53 22.2 C58 22.2 61 21.4 61 19.5 Z"
+        fill="#fa1228" stroke="#fa1228" stroke-width="1" stroke-linejoin="round"/>
+</svg>
