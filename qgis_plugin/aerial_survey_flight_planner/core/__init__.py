@@ -4,4 +4,4 @@
 
 APP_NAME = "Aerial Survey Flight Planner"
 PROVIDER_ID = "aerial_survey_flight_planner"
-__version__ = "0.2.0"
+__version__ = "0.2.1"

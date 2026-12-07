@@ -101,7 +101,7 @@ class PlanMissionTask(QgsTask):
     planFailed = pyqtSignal(str)
 
     def __init__(self, features, params, pins):
-        super().__init__("Aerial Survey Flight Planner", QgsTask.CanCancel)
+        super().__init__("Aerial Survey Flight Planner", QgsTask.Flag.CanCancel)
         self._features = features
         self._params = dict(params)
         self._pins = list(pins)
@@ -200,7 +200,7 @@ class FlightPlannerDockWidget(QDockWidget):
         # Live summary banner
         self.summaryLbl = QLabel("Choose a polygon or route layer and click Plan Survey.")
         self.summaryLbl.setWordWrap(True)
-        self.summaryLbl.setFrameShape(QFrame.Shape.StyledPanel if hasattr(QFrame, "Shape") else QFrame.StyledPanel)
+        self.summaryLbl.setFrameShape(QFrame.Shape.StyledPanel)
         self.summaryLbl.setContentsMargins(6, 4, 6, 4)
         root.addWidget(self.summaryLbl)
 
@@ -246,7 +246,7 @@ class FlightPlannerDockWidget(QDockWidget):
     def _build_setup_tab(self):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame if hasattr(QFrame, "Shape") else QFrame.NoFrame)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
 
         body = QWidget()
         lay = QVBoxLayout(body)
@@ -1198,7 +1198,7 @@ class FlightPlannerDockWidget(QDockWidget):
                     "Replace Existing Export?",
                     f"{n} file(s) already exist in:\n{res['folder']}\n\nOverwrite them?",
                 )
-                yes_val = getattr(QMessageBox.StandardButton, "Yes", getattr(QMessageBox, "Yes", None))
+                yes_val = QMessageBox.StandardButton.Yes
                 if ans != yes_val:
                     return
                 res = writers.export_plan(payload, overwrite=True)

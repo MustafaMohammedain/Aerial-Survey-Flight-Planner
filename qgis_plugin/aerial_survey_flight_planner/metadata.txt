@@ -2,21 +2,24 @@
 name=Aerial Survey Flight Planner
 qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
-description=Split UAV survey AOIs into compact flight blocks with automated GCPs, QC check points, D-RTK bases, and DJI Pilot 2 StandardKML export (QGIS 3 & 4).
-version=0.2.0
+description=Plan aerial survey missions professionally: smart flight-block division, automatic GCP and QC point placement, and one-click DJI Pilot 2 KML export for any AOI or corridor.
+version=0.2.1
 author=Mustafa Mohammedain
-email=mustafzadk@gmail.com
-about=Aerial Survey Flight Planner partitions complex UAV survey polygons and corridor routes into compact, equal-area flyable segments and lays out ground control networks automatically using a pure-Python analytical engine with zero external dependencies.
+email=mustafazadk@gmail.com
+about=Stop hand-drawing flight blocks and guessing where control goes. Aerial Survey Flight Planner turns your survey area into a complete, field-ready mission plan: evenly sized blocks matched to the area you want per flight, a ground control network laid out for you, and files you can load straight onto the DJI controller.
 
-    Key features:
-    - Equal-area 2D compact flight blocks with concave bend-zone decomposition (L-, U-, and dog-leg shapes), strip balancing, 4-way aligned cuts, and exact inter-block overlap.
-    - Linear corridor planning with swath buffering, max-length splitting, alternating zig-zag GCPs, and sharp bend reinforcement.
-    - Automated GCP framing with shared edge/junction points, dynamic spacing, and shape-dependent center anchor (anchors 4+ GCP compact blocks while skipping elongated shapes).
-    - Interior QC check points constrained inside the GCP hull, plus Welzl minimum-enclosing-circle D-RTK base station siting.
-    - Built-in camera presets (Zenmuse P1, Mavic 3E, Matrice 4E, Phantom 4 RTK) with GSD, line spacing, and flight-time estimates.
-    - Optional controller export writing byte-clean DJI Pilot 2 StandardKML polygons and PSD93 / WGS 84 UTM control point CSV/KML tables.
-    - Pure Python; works across QGIS 3.22+ (Qt5) and QGIS 4.x (Qt6).
-changelog=0.2.0:
+    What you get:
+    - Smart flight blocks: complex areas (L, U and dog-leg shapes) split into compact, equal-area blocks with exact overlap between neighbours.
+    - Corridors too: roads, pipelines and power lines planned as swaths, split by length, with zig-zag GCPs and extra control at sharp bends.
+    - Control done for you: GCPs shared along block edges, QC check points inside the network, and D-RTK base positions that cover each block.
+    - Know before you fly: camera presets (Zenmuse P1, Mavic 3E, Matrice 4E, Phantom 4 RTK) with GSD, line spacing and flight-time estimates.
+    - Field-ready export: DJI Pilot 2 StandardKML blocks plus control point CSV/KML in PSD93 or WGS 84 UTM.
+    - Map-ready results: styled, labelled layers that match the planner's colours, saved inside GeoPackage outputs.
+    - Lightweight: pure Python with no extra installs; runs on QGIS 3.22+ and QGIS 4.
+changelog=0.2.1:
+    - Passes the plugins.qgis.org security and Qt6 scans: KML text escaping no longer imports xml.sax, Qt enums use scoped names (QgsTask.Flag, QFrame.Shape, QMessageBox.StandardButton), and flake8 issues are fixed (no behaviour change).
+    - Friendlier plugin description.
+    0.2.0:
     - Fixed: built-in styling never applied to Processing outputs (post-processors were garbage-collected with the algorithm clone).
     - Built-in styling now matches the Web UI and controller KML: adjacency-coloured blocks, red GCP triangles (ringed when shared), cyan QC targets, amber D-RTK squares.
     - Block labels show name, area (km²) and flight minutes, placed clear of the points; blocks with checks get a red dashed outline and a warning mark.
@@ -36,7 +39,7 @@ category=Vector
 icon=icon.png
 tags=uav,drone,photogrammetry,flight planner,gcp,qc,dji pilot 2,kml,rtk,polygon divider,survey,processing,qgis4
 hasProcessingProvider=yes
-experimental=True
+experimental=False
 deprecated=False
 homepage=https://github.com/MustafaMohammedain/aerial-survey-flight-planner#readme
 repository=https://github.com/MustafaMohammedain/aerial-survey-flight-planner

@@ -180,7 +180,7 @@ class TestQgisPluginCore(unittest.TestCase):
                 zip_path=str(zip_out),
                 strict=False,
             )
-            self.assertEqual(version, "0.2.0")
+            self.assertEqual(version, "0.2.1")
             self.assertGreaterEqual(count, 15)
             self.assertLess(size, build_qgis_plugin.MAX_ZIP_BYTES)
             with zipfile.ZipFile(zip_out, "r") as zf:

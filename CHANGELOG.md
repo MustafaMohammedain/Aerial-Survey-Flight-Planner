@@ -1,5 +1,14 @@
 # Changelog — Flight Planner
 
+## QGIS plugin v0.2.1 (2026-12-07)
+
+0.2.0 was blocked by the plugins.qgis.org scan; this version addresses everything it reported, with no behaviour change.
+
+- **Security scan (Bandit B406)**: `core/writers.py` no longer imports `xml.sax.saxutils.escape`; a local `escape()` gives identical output. The plugin only writes KML and never parses XML.
+- **Qt6 compatibility**: scoped enums `QgsTask.Flag.CanCancel`, `QFrame.Shape.StyledPanel`, `QFrame.Shape.NoFrame` and `QMessageBox.StandardButton.Yes` (also valid on QGIS 3 / PyQt5).
+- **Code quality (flake8)**: 23 lambda assignments in `core/engine.py` became nested functions, and an ambiguous `l` in `core/geometry.py` was renamed.
+- Friendlier plugin description and "about" text on plugins.qgis.org.
+
 ## v1.0.1 — desktop app, QGIS plugin 0.2.0, RustGIS plugin 1.0.1 (2026-12-07)
 
 ### Engine fixes (desktop `engine.js` and plugin `core/engine.py`)

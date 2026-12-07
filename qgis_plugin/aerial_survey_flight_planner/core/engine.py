@@ -185,7 +185,9 @@ def align_cuts(strips: List[List[dict]], bounds: List[float], o: dict, D: float)
             by_strip.setdefault(cp["si"], []).append(c)
     cl = [[i] for i in range(len(cuts))]
     of = list(range(len(cuts)))
-    u_of = lambda c: c["cp"]["cuts"][c["k"]]
+
+    def u_of(c):
+        return c["cp"]["cuts"][c["k"]]
 
     def layout_of(cp: dict, pin: List[Optional[float]]) -> Optional[List[float]]:
         n = len(cp["cuts"])
@@ -948,7 +950,9 @@ def _push_ring(r: Ring, chords: List[dict], d: float, P: Polygon, on_p: Callable
         if L < 1e-9:
             continue
         nx, ny = ch["n"][0], ch["n"][1]
-        sd = lambda x: (x[0] - ch["a"][0]) * nx + (x[1] - ch["a"][1]) * ny
+
+        def sd(x):
+            return (x[0] - ch["a"][0]) * nx + (x[1] - ch["a"][1]) * ny
 
         def on_line(p: Point) -> bool:
             t = ((p[0] - ch["a"][0]) * dx + (p[1] - ch["a"][1]) * dy) / (L * L)
@@ -1129,7 +1133,8 @@ def common_edges(A: Polygon, B: Polygon, tol: float = 0.05) -> List[Ring]:
                         continue
                     pieces.append([[a[0] + ux * lo, a[1] + uy * lo], [a[0] + ux * hi, a[1] + uy * hi]])
 
-    close = lambda p, q: abs(p[0] - q[0]) < 0.1 and abs(p[1] - q[1]) < 0.1
+    def close(p, q):
+        return abs(p[0] - q[0]) < 0.1 and abs(p[1] - q[1]) < 0.1
     chains: List[Ring] = []
     while pieces:
         ch = pieces.pop()
@@ -1174,7 +1179,8 @@ def shared_sites(P: Polygon, segs: List[dict], g: dict, near: float, geo: List[d
                     continue
 
                 def end_in(from_end: bool) -> Optional[float]:
-                    at = lambda s_val: point_at(C, L - s_val if from_end else s_val)[0]
+                    def at(s_val):
+                        return point_at(C, L - s_val if from_end else s_val)[0]
                     if boundary_dist(at(0.0), P) >= edge_ins - 1e-6:
                         return 0.0
                     lo, hi = 0.0, L / 2.0
@@ -1324,7 +1330,8 @@ def place_control(P: Polygon, segs: List[dict], g: dict, pins: List[dict], sup: 
         return not any((not q.get("kind") or not kind or q.get("kind") == kind)
                        and math.hypot(p[0] - q["p"][0], p[1] - q["p"][1]) < sup_r for q in sup_items)
 
-    in_fly = lambda p, s: in_poly(p, s["fly"]) or boundary_dist(p, s["fly"]) < 0.05
+    def in_fly(p, s):
+        return in_poly(p, s["fly"]) or boundary_dist(p, s["fly"]) < 0.05
 
     def members(p: Point) -> List[int]:
         if g["shared"]:
@@ -1343,7 +1350,8 @@ def place_control(P: Polygon, segs: List[dict], g: dict, pins: List[dict], sup: 
             for idx in m:
                 gcps_of[idx].append(p)
 
-    d2 = lambda a, b: (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+    def d2(a, b):
+        return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
 
     # 1. Manual GCPs
     for pin in pins:
@@ -1366,9 +1374,14 @@ def place_control(P: Polygon, segs: List[dict], g: dict, pins: List[dict], sup: 
     for n, c in enumerate(cand):
         c["n"] = n
 
-    gcp_pts = lambda: [k for k in picked if k["kind"] == "gcp"]
-    crowded = lambda p: any((not k["pinned"]) and d2(k["p"], p) < apart * apart - 1e-6 for k in gcp_pts())
-    serves = lambda k, e_idx: edges[e_idx]["i"] in k["m"] and edges[e_idx]["j"] in k["m"]
+    def gcp_pts():
+        return [k for k in picked if k["kind"] == "gcp"]
+
+    def crowded(p):
+        return any((not k["pinned"]) and d2(k["p"], p) < apart * apart - 1e-6 for k in gcp_pts())
+
+    def serves(k, e_idx):
+        return edges[e_idx]["i"] in k["m"] and edges[e_idx]["j"] in k["m"]
 
     for s in cand:
         if not apart or not crowded(s["p"]):
@@ -1431,7 +1444,9 @@ def place_control(P: Polygon, segs: List[dict], g: dict, pins: List[dict], sup: 
             seps.append(0.1 * geo[i]["W"])
         for sep in seps:
             sep2 = sep * sep
-            fine = lambda q: valid_own(i, q) and not any(d2(t_pt, q) < sep2 for t_pt in taken)
+
+            def fine(q):
+                return valid_own(i, q) and not any(d2(t_pt, q) < sep2 for t_pt in taken)
             if fine(p):
                 return p
             best = None
@@ -1496,8 +1511,12 @@ def place_control(P: Polygon, segs: List[dict], g: dict, pins: List[dict], sup: 
         L = math.hypot(dx, dy)
         if L < 1e-6 * W + 0.5:
             return p
-        at = lambda t: [c[0] + dx * t, c[1] + dy * t]
-        ok = lambda t: (lambda q: in_poly(q, core) and boundary_dist(q, core) >= f - 1e-6 and ok_site(q, ins, "gcp"))(at(t))
+
+        def at(t):
+            return [c[0] + dx * t, c[1] + dy * t]
+
+        def ok(t):
+            return (lambda q: in_poly(q, core) and boundary_dist(q, core) >= f - 1e-6 and ok_site(q, ins, "gcp"))(at(t))
         step = max(1.0, 0.01 * W) / L
         t = 1.0
         if not ok(t):
@@ -1572,16 +1591,21 @@ def place_control(P: Polygon, segs: List[dict], g: dict, pins: List[dict], sup: 
         if not own:
             return own
         others = [k["p"] for k in picked if k["kind"] == "gcp"] if g["shared"] else []
-        on_rim = lambda p: boundary_dist(p, core) <= f + h + 1.0
+
+        def on_rim(p):
+            return boundary_dist(p, core) <= f + h + 1.0
         rim = [x for x in S if f - 1e-6 <= boundary_dist(x, core) <= f + 1.5 * h]
-        sep_from = lambda q, lst: min((math.sqrt(d2(p, q)) for p in lst), default=math.inf)
+
+        def sep_from(q, lst):
+            return min((math.sqrt(d2(p, q)) for p in lst), default=math.inf)
 
         def rate(G: List[Point]) -> Tuple[float, float, float]:
             a = assess(i, G)
             H = hull(G) if len(G) >= 3 else None
             return (a["gap"], a["R"], abs(ring_area(H)) if H else 0.0)
 
-        better = lambda a, b: a[0] < b[0] - 1.0 or (a[0] <= b[0] + 1.0 and a[2] > b[2] * 1.01)
+        def better(a, b):
+            return a[0] < b[0] - 1.0 or (a[0] <= b[0] + 1.0 and a[2] > b[2] * 1.01)
         cur = [p[:] for p in own]
         now = rate(F + cur)
         r_ok = max(r_max, now[1])
@@ -1668,7 +1692,9 @@ def place_control(P: Polygon, segs: List[dict], g: dict, pins: List[dict], sup: 
                 qc_in[idx] += 1
 
     gcp_all = [k["p"] for k in picked if k["kind"] == "gcp"]
-    qc_pts = lambda: [k["p"] for k in picked if k["kind"] == "qc"]
+
+    def qc_pts():
+        return [k["p"] for k in picked if k["kind"] == "qc"]
 
     spots = []
     for i, s in enumerate(segs):
@@ -2130,8 +2156,12 @@ def options_of(q: dict) -> Tuple[dict, dict]:
 
 def simplify_out(ring: Ring, tol: float) -> Ring:
     r = [p[:] for p in ring]
-    cr = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-    off = lambda p, a, b: (abs(cr(a, b, p)) / math.hypot(b[0] - a[0], b[1] - a[1])) if math.hypot(b[0] - a[0], b[1] - a[1]) else math.hypot(p[0] - a[0], p[1] - a[1])
+
+    def cr(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    def off(p, a, b):
+        return (abs(cr(a, b, p)) / math.hypot(b[0] - a[0], b[1] - a[1])) if math.hypot(b[0] - a[0], b[1] - a[1]) else math.hypot(p[0] - a[0], p[1] - a[1])
 
     def ok(tri: Ring, used: set, fresh: List[Tuple[Point, Point]]) -> bool:
         n = len(r)
@@ -2389,13 +2419,17 @@ def plan(
             warnings.append(f"{f.get('name') or 'Feature ' + str(f.get('index', 0))}: {r['problem']}")
             continue
         frame = r["frame"]
-        to_ll = lambda Q: [[frame.inv(p[0], p[1]) for p in ring] for ring in Q]
+
+        def to_ll(Q):
+            return [[frame.inv(p[0], p[1]) for p in ring] for ring in Q]
         seg_base = len(segments)
         if r.get("reg"):
             regular.append({"fid": f.get("id"), "part": pi, "poly": to_ll(r["P"]), **r["reg"]})
         sup = [{"p": frame.fwd(s["ll"][0], s["ll"][1]), "kind": s["kind"]} for s in sup_ll]
         del_pts = [{"p": frame.fwd(d["ll"][0], d["ll"][1]), "kind": d["kind"]} for d in del_ll]
-        in_fly_tol = lambda p, s: in_poly(p, s["fly"]) or boundary_dist(p, s["fly"]) < 0.05
+
+        def in_fly_tol(p, s):
+            return in_poly(p, s["fly"]) or boundary_dist(p, s["fly"]) < 0.05
 
         def pins_here(test_fn: Callable[[dict], bool]) -> List[dict]:
             mine = []
@@ -2409,7 +2443,9 @@ def plan(
 
         if r["kind"] == "line":
             sup_r = max(30.0, min(120.0, 0.4 * max(1.0, float(q["corridorWidth"]))))
-            near_fn = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1]) < sup_r
+
+            def near_fn(a, b):
+                return math.hypot(a[0] - b[0], a[1] - b[1]) < sup_r
             removed = [{"gcp": 0, "qc": 0} for _ in r["segs"]]
             pts_c = [{**x, "gone": False} for x in r["corridorPoints"]
                      if not any((not s.get("kind") or s["kind"] == x["kind"]) and near_fn(x["p"], s["p"]) for s in sup)]
@@ -2474,9 +2510,12 @@ def plan(
     for s in segments:
         s["name"] = s["base"] if (groups[s["base"]] == 1 and re.search(r"-\d+$", s["base"])) else f"{s['base']}-{_pad(s['num'], width_map[s['base']])}"
 
-    first_seg = lambda p: min(p["segs"]) if p["segs"] else 10**9
+    def first_seg(p):
+        return min(p["segs"]) if p["segs"] else 10**9
     seg_ctr = [_centroid_ll(s["core"]) for s in segments]
-    order_key = lambda p: (first_seg(p), _angle_around(p, seg_ctr[first_seg(p)]) if first_seg(p) < len(seg_ctr) else 0.0)
+
+    def order_key(p):
+        return (first_seg(p), _angle_around(p, seg_ctr[first_seg(p)]) if first_seg(p) < len(seg_ctr) else 0.0)
     gcps = sorted([p for p in points if p["kind"] == "gcp"], key=order_key)
     qcs = sorted([p for p in points if p["kind"] == "qc"], key=order_key)
     wg = max(2, len(str(len(gcps))))

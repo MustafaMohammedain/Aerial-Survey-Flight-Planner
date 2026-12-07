@@ -7,9 +7,17 @@ import io
 import json
 import os
 import re
-from xml.sax.saxutils import escape
 
 from . import __version__, crs as crsmod
+
+
+def escape(text: str) -> str:
+    """Escape &, < and > for KML text (same output as xml.sax.saxutils.escape).
+
+    Only used to *write* KML; nothing here parses XML, so defusedxml is not needed.
+    """
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
 
 _DOC_START = '''<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">

@@ -922,7 +922,7 @@ def buffer_line(L: Ring, h: float, e0: float, e1: float) -> Optional[Polygon]:
     P0 = [L[0][0] - dirs[0][0] * e0, L[0][1] - dirs[0][1] * e0]
     dl = dirs[-1]
     Pn = [L[-1][0] + dl[0] * e1, L[-1][1] + dl[1] * e1]
-    pts = [P0] + L[1 : n - 1] + [Pn]
+    pts = [P0] + L[1:n - 1] + [Pn]
 
     def side(sgn: float) -> Ring:
         out: Ring = []
@@ -957,8 +957,8 @@ def offset_line(L: Ring, d: float) -> Ring:
 
     def nrm(i: int) -> Tuple[float, float]:
         a, b = L[i], L[i + 1]
-        l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
-        return (-(b[1] - a[1]) / l, (b[0] - a[0]) / l)
+        seg_len = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        return (-(b[1] - a[1]) / seg_len, (b[0] - a[0]) / seg_len)
 
     for i in range(n):
         n0 = nrm(i - 1) if i > 0 else nrm(0)
