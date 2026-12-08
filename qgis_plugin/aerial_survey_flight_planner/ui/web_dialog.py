@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (c) 2026 Mustafa Mohammedain
 """Option 2 — Embedded Standalone Web UI dialog backed by QWebEngineView + QWebChannel."""
 

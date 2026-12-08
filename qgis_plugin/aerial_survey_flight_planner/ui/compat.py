@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (c) 2026 Mustafa Mohammedain
 """Compatibility helpers for QGIS 3.22+ (Qt5) and QGIS 4.x (Qt6)."""
 

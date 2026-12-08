@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (c) 2026 Mustafa Mohammedain
 """QGIS plugin entry point (required by QGIS Plugin Manager)."""
 

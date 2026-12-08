@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (c) 2026 Mustafa Mohammedain
 """Geodetic primitives: ellipsoids, geodetic <-> ECEF, the 7-parameter
 Helmert transformation, the transverse Mercator projection, and local tangent frames.

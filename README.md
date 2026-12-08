@@ -203,5 +203,5 @@ python -B -m unittest discover -s tests -v
 
 ## License & Author
 
-- **License:** [MIT License](LICENSE)
+- **License:** [MIT License](LICENSE) (the QGIS plugin under `qgis_plugin/aerial_survey_flight_planner/` is licensed under [GPL-2.0-or-later](qgis_plugin/aerial_survey_flight_planner/LICENSE) for QGIS compatibility)
 - **Author:** [Mustafa Mohammedain](https://github.com/MustafaMohammedain)

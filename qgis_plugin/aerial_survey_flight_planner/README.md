@@ -18,4 +18,4 @@ Split large UAV photogrammetry AOIs and corridors into compact flight blocks wit
 
 ## Source & License
 - Homepage & Source: https://github.com/MustafaMohammedain/aerial-survey-flight-planner
-- License: MIT
+- License: GPL-2.0-or-later (GNU General Public License v2.0 or later)
