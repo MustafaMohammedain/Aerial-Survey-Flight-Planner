@@ -88,6 +88,12 @@ _GRID_CRS_ALIASES: dict[str, str] = {
     "psd93-utm39": "psd93-utm39",
     "psd93 / utm 39n (epsg:3439)": "psd93-utm39",
     "epsg:3439": "psd93-utm39",
+    "ongd17-utm40": "ongd17-utm40",
+    "ongd17 / utm 40n (epsg:9296)": "ongd17-utm40",
+    "epsg:9296": "ongd17-utm40",
+    "ongd17-utm39": "ongd17-utm39",
+    "ongd17 / utm 39n (epsg:9295)": "ongd17-utm39",
+    "epsg:9295": "ongd17-utm39",
 }
 
 _PROJ_CRS_ALIASES: dict[str, str] = {
@@ -156,7 +162,7 @@ def _resolve_grid_crs(raw: Any) -> str:
     txt = _as_text(raw, "wgs84-utm").lower()
     if txt in _GRID_CRS_ALIASES:
         return _GRID_CRS_ALIASES[txt]
-    if txt.startswith("wgs84-utm"):
+    if txt.startswith(("wgs84-utm", "ongd17-utm", "etrs89-utm", "nad83-utm", "gda2020-mga")):
         return txt
     return "wgs84-utm"
 
@@ -532,19 +538,8 @@ def _estimate_plan_blocks(features: list[dict[str, Any]], params: dict[str, Any]
 
 
 def _recommended_grid_recommendations(lon: float, lat: float) -> list[str]:
-    zone = fp_crs.utm_zone(lon)
-    hemi = "S" if lat < 0 else "N"
-    epsg_utm = (32700 if lat < 0 else 32600) + zone
-    recs = [f"`wgs84-utm` — WGS 84 / UTM zone {zone}{hemi} (`EPSG:{epsg_utm}`)"]
-    # Oman regional grids (PSD93 / UTM 39N & 40N)
-    if 51.0 <= lon <= 60.5 and 16.0 <= lat <= 26.8:
-        if lon >= 54.0:
-            recs.insert(0, "`psd93-utm40` — PSD93 / UTM zone 40N (`EPSG:3440`) [Oman east]")
-            recs.append("`psd93-utm39` — PSD93 / UTM zone 39N (`EPSG:3439`) [Oman west]")
-        else:
-            recs.insert(0, "`psd93-utm39` — PSD93 / UTM zone 39N (`EPSG:3439`) [Oman west]")
-            recs.append("`psd93-utm40` — PSD93 / UTM zone 40N (`EPSG:3440`) [Oman east]")
-    return recs
+    rec = fp_crs.recommend_crs(lon, lat)
+    return [f"`{item['key']}` — {item['label']}" for item in rec["top"]]
 
 
 def _guard_summary(est: dict[str, Any], max_blocks: int, segment_area_km2: float) -> tuple[str, float]:
@@ -781,6 +776,7 @@ def _export_plan_to_disk(
         "crs": grid_key,
         "csvLayout": csv_layout if csv_layout in ("standard", "full", "simple") else "standard",
         "outputs": outputs or {
+            "wpmlKmz": True,
             "segments": True,
             "pointsCsv": True,
             "pointsKml": True,

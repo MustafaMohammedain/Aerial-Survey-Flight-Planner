@@ -580,3 +580,25 @@ test('v1.1 regressions: acute thin diamond, unshared repulsion, center anchor, a
   const midGcp = rGcps.reduce((best, p) => E.boundaryDist(p, rCore) > E.boundaryDist(best, rCore) ? p : best, rGcps[0]);
   assert.ok(Math.hypot(midGcp[0] - 300, midGcp[1] - 600) < 25, `rectangular middle GCP drifted (${midGcp[0].toFixed(1)}, ${midGcp[1].toFixed(1)})`);
 });
+
+test('regional CRS recommendations, camera footprints, overlap grid & EO parser', () => {
+  const recOm = E.recommendCrs(58.5, 23.6);
+  assert.deepEqual(recOm.top.map(c => c.code), ['EPSG:3440', 'EPSG:9296', 'EPSG:32640']);
+  assert.equal(E.recommendCrs(11.5, 48.1).top[0].code, 'EPSG:25832');
+  assert.equal(E.recommendCrs(-105, 39.7).top[0].code, 'EPSG:26913');
+  assert.equal(E.recommendCrs(151.2, -33.9).top[0].code, 'EPSG:7856');
+
+  const fr = E.localFrame(57.1, 22.0);
+  const sq = [[[0, 0], [500, 0], [500, 500], [0, 500]]].map(r => r.map(p => fr.inv(p[0], p[1])));
+  const plan = E.plan([{ id: 's1', index: 0, name: 'Sq', geom: 'polygon', include: true, parts: [sq] }], { area: 1, camera: 'm3e', alt: 100 });
+  const fps = E.cameraFootprints(plan, { camera: 'm3e', alt: 100 });
+  assert.ok(fps.length > 5);
+  assert.equal(fps[0].ring.length, 4);
+  assert.ok(fps[0].segId != null);
+  const ov = E.overlapGrid(fps, 20);
+  assert.ok(ov.stats.meanOverlap > 2);
+
+  const eo = E.parseEoCsv('Image,Lat,Lon,Alt,Yaw,Pitch,Roll\nIMG1,22.0,57.1,100,0,-90,0\nIMG2,22.001,57.1,100,0,-90,0');
+  assert.equal(eo.stations.length, 2);
+  assert.equal(eo.stations[0].pitch, 0);
+});

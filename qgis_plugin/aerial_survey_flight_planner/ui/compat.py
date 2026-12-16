@@ -2,7 +2,6 @@
 # Copyright (c) 2026 Mustafa Mohammedain
 """Compatibility helpers for QGIS 3.22+ (Qt5) and QGIS 4.x (Qt6)."""
 
-import importlib.util
 import os
 
 from qgis.core import (
@@ -16,7 +15,7 @@ from qgis.core import (
     QgsWkbTypes,
 )
 from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QIcon
+from qgis.PyQt.QtGui import QFont, QIcon
 from qgis.PyQt.QtWidgets import QAbstractItemView, QHeaderView
 
 try:
@@ -34,14 +33,6 @@ def plugin_icon():
         if os.path.isfile(path):
             return QIcon(path)
     return QIcon()
-
-
-def has_webengine():
-    """Return True when PyQt WebEngine + WebChannel modules are available."""
-    return (
-        importlib.util.find_spec("qgis.PyQt.QtWebEngineWidgets") is not None
-        and importlib.util.find_spec("qgis.PyQt.QtWebChannel") is not None
-    )
 
 
 def _qgis_enum(group_name, member_name, legacy_owner, legacy_name):
@@ -82,6 +73,9 @@ CURSOR_CROSS = _scoped_enum(Qt, "CursorShape", "CrossCursor")
 KEY_ESCAPE = _scoped_enum(Qt, "Key", "Key_Escape")
 LEFT_BUTTON = _scoped_enum(Qt, "MouseButton", "LeftButton")
 ORIENT_HORIZONTAL = _scoped_enum(Qt, "Orientation", "Horizontal")
+ORIENT_VERTICAL = _scoped_enum(Qt, "Orientation", "Vertical")
+WINDOW_STAYS_ON_TOP = _scoped_enum(Qt, "WindowType", "WindowStaysOnTopHint")
+FONT_DEMIBOLD = _scoped_enum(QFont, "Weight", "DemiBold")
 
 SELECT_ROWS = _scoped_enum(QAbstractItemView, "SelectionBehavior", "SelectRows")
 SINGLE_SELECTION = _scoped_enum(QAbstractItemView, "SelectionMode", "SingleSelection")
@@ -91,23 +85,35 @@ HEADER_RESIZE_CONTENTS = _scoped_enum(QHeaderView, "ResizeMode", "ResizeToConten
 
 if hasattr(Qgis, "LayerFilter"):  # QGIS 3.34+ and 4.x
     LAYER_FILTER_POLY_LINE = Qgis.LayerFilter.PolygonLayer | Qgis.LayerFilter.LineLayer
+    LAYER_FILTER_RASTER = Qgis.LayerFilter.RasterLayer
     if hasattr(Qgis, "LayerFilters"):  # PyQt5 ORs to int; wrap so the non-deprecated overload is used
         LAYER_FILTER_POLY_LINE = Qgis.LayerFilters(LAYER_FILTER_POLY_LINE)
+        LAYER_FILTER_RASTER = Qgis.LayerFilters(LAYER_FILTER_RASTER)
 else:
     LAYER_FILTER_POLY_LINE = (
         _scoped_enum(QgsMapLayerProxyModel, "Filter", "PolygonLayer")
         | _scoped_enum(QgsMapLayerProxyModel, "Filter", "LineLayer")
     )
+    LAYER_FILTER_RASTER = _scoped_enum(QgsMapLayerProxyModel, "Filter", "RasterLayer")
 
 PROP_STROKE_COLOR = _scoped_enum(
     QgsSymbolLayer, "Property", "StrokeColor", "PropertyStrokeColor"
 )
+PROP_STROKE_WIDTH = _scoped_enum(
+    QgsSymbolLayer, "Property", "StrokeWidth", "PropertyStrokeWidth"
+)
 PROP_FILL_COLOR = _scoped_enum(
     QgsSymbolLayer, "Property", "FillColor", "PropertyFillColor"
+)
+PROP_SIZE = _scoped_enum(
+    QgsSymbolLayer, "Property", "Size", "PropertySize"
 )
 PROP_LAYER_ENABLED = _scoped_enum(
     QgsSymbolLayer, "Property", "LayerEnabled", "PropertyLayerEnabled"
 )
+
+LABEL_PROP_SIZE = _scoped_enum(QgsPalLayerSettings, "Property", "Size")
+LABEL_PROP_SHOW = _scoped_enum(QgsPalLayerSettings, "Property", "Show")
 
 LABEL_AROUND_POINT = _qgis_enum(
     "LabelPlacement", "AroundPoint", QgsPalLayerSettings, "AroundPoint"
@@ -177,7 +183,6 @@ except (ImportError, AttributeError):  # pragma: no cover
 __all__ = [
     "QAction",
     "plugin_icon",
-    "has_webengine",
     "GEOM_POLYGON",
     "GEOM_LINE",
     "WKB_MULTIPOLYGON",
@@ -199,15 +204,23 @@ __all__ = [
     "KEY_ESCAPE",
     "LEFT_BUTTON",
     "ORIENT_HORIZONTAL",
+    "ORIENT_VERTICAL",
+    "WINDOW_STAYS_ON_TOP",
+    "FONT_DEMIBOLD",
     "SELECT_ROWS",
     "SINGLE_SELECTION",
     "NO_EDIT_TRIGGERS",
     "HEADER_STRETCH",
     "HEADER_RESIZE_CONTENTS",
     "LAYER_FILTER_POLY_LINE",
+    "LAYER_FILTER_RASTER",
     "PROP_STROKE_COLOR",
+    "PROP_STROKE_WIDTH",
     "PROP_FILL_COLOR",
+    "PROP_SIZE",
     "PROP_LAYER_ENABLED",
+    "LABEL_PROP_SIZE",
+    "LABEL_PROP_SHOW",
     "LABEL_AROUND_POINT",
     "LABEL_OVER_POINT",
     "LABEL_FREE",

@@ -80,7 +80,14 @@
       </div>
       <div class="sec fold" data-sec="flight">
         <button class="sec-h" type="button"><svg class="chev"><use href="#i-chev"/></svg><h2>Flight check</h2><span class="sum" id="sum-flight"></span></button>
-        <div class="sec-b"><div id="flightFields"></div><div class="readout" id="flightReadout"></div></div>
+        <div class="sec-b"><div id="flightFields"></div><div class="readout" id="flightReadout"></div>
+          <div class="prow" style="margin-top:8px;gap:6px;flex-wrap:wrap">
+            <button class="btn sm" id="eoLoadBtn" type="button" title="Load post-flight EO CSV to check actual overlap &amp; GSD">Load EO CSV…</button>
+            <button class="btn ghost sm" id="eoClearBtn" type="button" hidden>Clear EO</button>
+            <input id="eoFileInp" type="file" accept=".csv,.txt,.tsv" hidden>
+          </div>
+          <div class="cap" id="ovReadout" style="margin-top:4px"></div>
+        </div>
       </div>
       <div class="sec foot">
         <button class="btn ghost sm" id="resetBtn">Reset to defaults</button>

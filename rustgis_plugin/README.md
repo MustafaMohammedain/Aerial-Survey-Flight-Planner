@@ -10,7 +10,7 @@ Split large UAV photogrammetry AOIs and linear routes into compact, equal-area f
 - **Linear Corridor / Route Planning:** Buffers route polylines to swath width, splits into max-length sorties with overlap, places alternating zig-zag GCPs, and reinforces sharp bends.
 - **Automated Control Networks:** Places shared edge/junction GCPs, shape-dependent interior center-anchor GCPs (preventing vertical doming on compact 4+ GCP blocks while skipping elongated shapes), interior QC check points inside the GCP convex hull, and Welzl minimum-enclosing-circle D-RTK base stations.
 - **Built-in Camera & Flight Check:** Presets for `Zenmuse P1` (`35 mm`, `24 mm`, `50 mm`), `Mavic 3 Enterprise`, `Matrice 4E`, and `Phantom 4 RTK` (plus custom focal length / sensor width / pixel width) with GSD, line/photo spacing, speed cap, and sortie-time estimates.
-- **DJI Pilot 2 & Survey Crew Exports:** Writes byte-clean `StandardKML` segment polygons (`Segments for DJI Pilot 2/*.kml` with CRLF line endings), controller CSVs (`standard`, `full`, `simple`) and KMLs with both WGS 84 lat/lon and **PSD93 / UTM 39N–40N** or **WGS 84 / UTM** coordinates.
+- **DJI Pilot 2 & Survey Crew Exports:** Writes executable **DJI WPML `.kmz`** missions (`WPML Missions for DJI Pilot 2/*.kmz`), byte-clean `StandardKML` segment polygons (`Segments for DJI Pilot 2/*.kml` with CRLF line endings), and controller CSVs/KMLs with both WGS 84 lat/lon and **PSD93 / UTM**, **ONGD17 / UTM (`EPSG:9296`/`9295`)**, or **WGS 84 / UTM** coordinates.
 
 ## Ribbon Tab, Commands & Tools
 
@@ -19,7 +19,7 @@ The **Aerial Survey Flight Planner** ribbon tab provides:
 ### Map Workflow (Interactive Commands)
 - **Plan Active AOI** (`plan-active-layer`) — Plan flight blocks, GCPs, QC points, D-RTK bases, and preview flight lines from the active (or selected) vector layer, add auto-styled & labeled layers to the map, and optionally export DJI Pilot 2 KMLs.
 - **Inspect AOI Layer** (`inspect-aoi`) — Report feature/selection counts, geometry breakdown, total area / route length, WGS 84 bounding box, estimated block count, and recommended local UTM / PSD93 grid CRS.
-- **Export DJI KML & CSV** (`export-last-plan`) — Export the latest planned mission to a folder (or a temporary exports folder if left blank) as DJI Pilot 2 `StandardKML`, Control Points CSV/KML, Segments CSV, GeoJSON, and Plan Settings JSON.
+- **Export DJI KML & CSV** (`export-last-plan`) — Export the latest planned mission to a folder (or a temporary exports folder if left blank) as DJI WPML `.kmz`, DJI Pilot 2 `StandardKML`, Control Points CSV/KML, Segments CSV, GeoJSON, and Plan Settings JSON.
 - **Reload Last Plan** (`add-last-plan-layers`) — Reload layers from the latest computed flight plan onto the map.
 
 ### Planning Tools (`Tools › Plugins › Aerial Survey Flight Planner`)

@@ -18,7 +18,7 @@ import os
 import re
 from xml.sax.saxutils import escape
 
-from . import __version__, crs as crsmod
+from . import __version__, crs as crsmod, wpml
 
 # ---- StandardKML's template (the same strings as the KML Standardizer) ------------------------------
 _DOC_START = '''<?xml version="1.0" encoding="UTF-8"?>
@@ -266,6 +266,25 @@ def targets(payload):
                 seen[key] = 1
             fn = stem + ".kml"
             files.append((os.path.join(SEGMENT_FOLDER, fn), lambda s=s, fn=fn: segment_kml(fn, s["fly"])))
+    if out.get("wpmlKmz", False):
+        seen_w = {}
+        wpml_opts = payload.get("wpml") or {}
+        params = payload.get("params") or {}
+        for s in plan["segments"]:
+            stem = safe_name(s["name"], "segment")
+            key = stem.lower()
+            if key in seen_w:
+                seen_w[key] += 1
+                stem = "%s (%d)" % (stem[:110], seen_w[key])
+            else:
+                seen_w[key] = 1
+            fn = stem + ".kmz"
+            files.append((
+                os.path.join(wpml.WPML_FOLDER, fn),
+                lambda s=s, stem=stem, params=params, wpml_opts=wpml_opts: wpml.segment_wpml_kmz(
+                    stem, s, params, wpml_opts
+                ),
+            ))
     pts = plan["points"]
     if out.get("pointsCsv", True) and pts:
         files.append((name + " - control points.csv", lambda: points_csv(pts, plan["_crs"], payload.get("csvLayout", "full"))))
@@ -310,24 +329,30 @@ def export(payload, overwrite=False):
     if existing and not overwrite:
         return {"exists": existing, "folder": folder}
     seg_dir = os.path.join(folder, SEGMENT_FOLDER)
+    wpml_dir = os.path.join(folder, wpml.WPML_FOLDER)
     try:
         os.makedirs(folder, exist_ok=True)
         if any(rel.startswith(SEGMENT_FOLDER) for rel, _ in files):
             os.makedirs(seg_dir, exist_ok=True)
+        if any(rel.startswith(wpml.WPML_FOLDER) for rel, _ in files):
+            os.makedirs(wpml_dir, exist_ok=True)
     except OSError as exc:
         raise ExportError("cannot create %s: %s" % (folder, exc.strerror or exc))
     written = []
     for rel, make in files:
         path = os.path.join(folder, rel)
-        text = make()
+        data = make()
         tmp = path + ".part"
         try:
-            if rel.startswith(SEGMENT_FOLDER):
+            if isinstance(data, (bytes, bytearray)):
+                with open(tmp, "wb") as fh:
+                    fh.write(data)
+            elif rel.startswith(SEGMENT_FOLDER):
                 with open(tmp, "w", encoding="utf-8", newline="\r\n") as fh:      # CRLF, as StandardKML
-                    fh.write(text)
+                    fh.write(data)
             else:
                 with open(tmp, "w", encoding="utf-8", newline="") as fh:
-                    fh.write(text)
+                    fh.write(data)
             os.replace(tmp, path)
         except OSError as exc:
             try:

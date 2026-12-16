@@ -72,10 +72,12 @@ _APART_MODE_LABELS = (
     "Fixed (minimum metres between GCPs below)",
 )
 
-_GRID_CRS_KEYS = ("psd93-utm40", "psd93-utm39", "wgs84-utm")
+_GRID_CRS_KEYS = ("psd93-utm40", "ongd17-utm40", "psd93-utm39", "ongd17-utm39", "wgs84-utm")
 _GRID_CRS_LABELS = (
     "PSD93 / UTM zone 40N (EPSG:3440)",
+    "ONGD17 / UTM zone 40N (EPSG:9296)",
     "PSD93 / UTM zone 39N (EPSG:3439)",
+    "ONGD17 / UTM zone 39N (EPSG:9295)",
     "WGS 84 / UTM (auto-detected zone)",
 )
 
@@ -123,6 +125,7 @@ class PlanSurveyMissionAlgorithm(QgsProcessingAlgorithm):
     GRID_CRS = "GRID_CRS"
     EXPORT_FOLDER = "EXPORT_FOLDER"
     EXPORT_NAME = "EXPORT_NAME"
+    EXPORT_WPML = "EXPORT_WPML"
     APPLY_STYLE = "APPLY_STYLE"
 
     OUTPUT_BLOCKS = "OUTPUT_BLOCKS"
@@ -153,17 +156,21 @@ class PlanSurveyMissionAlgorithm(QgsProcessingAlgorithm):
 
     def shortHelpString(self):
         return (
+            "<p><b>Interactive workspace:</b> For live tables, map picking, DJI WPML .kmz export, "
+            "and Overlap/GSD checks, click the <b>Aerial Survey Flight Planner</b> icon on the "
+            "Plugins toolbar (or <i>Vector → Aerial Survey Flight Planner</i>). This Processing "
+            "tool is tailored for Batch Processing and Model Designer.</p>"
             "<p>Partitions UAV survey areas (polygons) or corridors (lines) into compact, "
             "flyable segments, automatically places perimeter-framing <b>GCPs</b>, interior "
             "<b>QC check points</b>, and <b>D-RTK base stations</b>, estimates flight time, "
-            "and optionally writes DJI Pilot 2 <code>StandardKML</code> files.</p>"
+            "and optionally writes DJI Pilot 2 <code>StandardKML</code> and WPML <code>.kmz</code> files.</p>"
             "<ul>"
             "<li><b>Shape-dependent central GCP:</b> On 4+ GCP compact blocks, anchors one "
             "GCP near the middle to prevent vertical doming while skipping narrow elongated shapes.</li>"
             "<li><b>Shared &amp; junction GCPs:</b> Places GCPs inside inter-block overlaps and "
             "4-way aligned corners to minimize field survey effort.</li>"
             "<li><b>Works in any CRS:</b> Input features are transformed to WGS 84 internally and "
-            "results are emitted in the input layer's CRS, with grid Easting/Northing in PSD93 or WGS 84 UTM.</li>"
+            "results are emitted in the input layer's CRS, with grid Easting/Northing in PSD93, ONGD17, or WGS 84 UTM.</li>"
             "</ul>"
         )
 
@@ -180,22 +187,9 @@ class PlanSurveyMissionAlgorithm(QgsProcessingAlgorithm):
             )
         )
         self.addParameter(
-            QgsProcessingParameterField(
-                self.NAME_FIELD,
-                "AOI name field (optional)",
-                parentLayerParameterName=self.INPUT,
-                optional=True,
-            )
-        )
-        self.addParameter(
             QgsProcessingParameterNumber(
                 self.SEGMENT_AREA_KM2, "Segment size (km²)", PROC_TYPE_DOUBLE,
                 defaultValue=0.8, minValue=0.01, maxValue=500.0,
-            )
-        )
-        self.addParameter(
-            QgsProcessingParameterEnum(
-                self.SIZE_RULE, "Segment sizing rule", options=list(_MODE_LABELS), defaultValue=0,
             )
         )
         self.addParameter(
@@ -217,16 +211,6 @@ class PlanSurveyMissionAlgorithm(QgsProcessingAlgorithm):
             )
         )
         self.addParameter(
-            QgsProcessingParameterBoolean(
-                self.SHARED_GCPS, "Share GCPs between neighbouring segments", defaultValue=True,
-            )
-        )
-        self.addParameter(
-            QgsProcessingParameterBoolean(
-                self.PLACE_BASES, "Place D-RTK base stations", defaultValue=True,
-            )
-        )
-        self.addParameter(
             QgsProcessingParameterEnum(
                 self.CAMERA, "Camera preset", options=list(_CAMERA_LABELS), defaultValue=0,
             )
@@ -239,6 +223,21 @@ class PlanSurveyMissionAlgorithm(QgsProcessingAlgorithm):
         )
 
         # --- Advanced parameters ---
+        self._add_advanced(QgsProcessingParameterField(
+            self.NAME_FIELD,
+            "AOI name field (optional)",
+            parentLayerParameterName=self.INPUT,
+            optional=True,
+        ))
+        self._add_advanced(QgsProcessingParameterEnum(
+            self.SIZE_RULE, "Segment sizing rule", options=list(_MODE_LABELS), defaultValue=0,
+        ))
+        self._add_advanced(QgsProcessingParameterBoolean(
+            self.SHARED_GCPS, "Share GCPs between neighbouring segments", defaultValue=True,
+        ))
+        self._add_advanced(QgsProcessingParameterBoolean(
+            self.PLACE_BASES, "Place D-RTK base stations", defaultValue=True,
+        ))
         self._add_advanced(QgsProcessingParameterNumber(
             self.MAX_LEN_M, "Longest side of a segment (m)", PROC_TYPE_DOUBLE, defaultValue=2000.0, minValue=50.0, maxValue=50000.0
         ))
@@ -327,6 +326,11 @@ class PlanSurveyMissionAlgorithm(QgsProcessingAlgorithm):
         self._add_advanced(QgsProcessingParameterString(
             self.EXPORT_NAME, "Export file prefix (when export folder is set)",
             defaultValue="flight_plan", optional=True,
+        ))
+        self._add_advanced(QgsProcessingParameterBoolean(
+            self.EXPORT_WPML,
+            "Also write DJI WPML .kmz waypoint missions (when export folder is set)",
+            defaultValue=True,
         ))
         self._add_advanced(QgsProcessingParameterBoolean(
             self.APPLY_STYLE,
@@ -559,7 +563,14 @@ class PlanSurveyMissionAlgorithm(QgsProcessingAlgorithm):
                     "name": export_name,
                     "crs": grid_key,
                     "csvLayout": "standard",
-                    "outputs": {"segments": True, "pointsCsv": True, "pointsKml": True, "summary": True, "settings": False},
+                    "outputs": {
+                        "wpmlKmz": self.parameterAsBool(parameters, self.EXPORT_WPML, context),
+                        "segments": True,
+                        "pointsCsv": True,
+                        "pointsKml": True,
+                        "summary": True,
+                        "settings": False,
+                    },
                     "params": params,
                     "segments": segs,
                     "points": pts,

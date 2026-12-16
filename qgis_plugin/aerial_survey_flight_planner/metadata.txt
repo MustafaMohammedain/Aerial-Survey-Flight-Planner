@@ -3,7 +3,7 @@ name=Aerial Survey Flight Planner
 qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
 description=Plan aerial survey missions professionally: smart flight-block division, automatic GCP and QC point placement, and one-click DJI Pilot 2 KML export for any AOI or corridor.
-version=0.2.1
+version=0.3.0
 author=Mustafa Mohammedain
 email=mustafazadk@gmail.com
 about=Stop hand-drawing flight blocks and guessing where control goes. Aerial Survey Flight Planner turns your survey area into a complete, field-ready mission plan: evenly sized blocks matched to the area you want per flight, a ground control network laid out for you, and files you can load straight onto the DJI controller.
@@ -16,7 +16,13 @@ about=Stop hand-drawing flight blocks and guessing where control goes. Aerial Su
     - Field-ready export: DJI Pilot 2 StandardKML blocks plus control point CSV/KML in PSD93 or WGS 84 UTM.
     - Map-ready results: styled, labelled layers that match the planner's colours, saved inside GeoPackage outputs.
     - Lightweight: pure Python with no extra installs; runs on QGIS 3.22+ and QGIS 4.
-changelog=0.2.1:
+changelog=0.3.0:
+    - Redesigned QGIS UI as a dockable and pinnable native Qt workspace (matching Raster Shifter), with Basic / Advanced Setup tabs, direct disk AOI file browser (...), and zero WebEngine overhead.
+    - Reworked QGIS symbology and labels with scale-adaptive @map_scale marker sizes, prioritized block labels, and scale-gated GCP/QC labels so overview maps stay clutter-free.
+    - Added Location-Aware Top-3 Regional Output CRS (including ONGD17 EPSG:9296/9295, PSD93 EPSG:3440/3439, ETRS89, NAD83, GDA2020, and WGS 84 UTM) shown on Export and Points tables.
+    - Added native DJI WPML (.kmz) executable waypoint mission export for DJI Pilot 2 and FlightHub 2 (M350/M300+P1, M3E, M4E).
+    - Added Pre-flight & Post-flight EO Overlap Heatmap, Actual GSD GeoTIFF raster, Projection Centres, and Camera Footprints analyzer with optional QGIS DEM terrain sampling.
+    0.2.1:
     - Passes the plugins.qgis.org security and Qt6 scans: KML text escaping no longer imports xml.sax, Qt enums use scoped names (QgsTask.Flag, QFrame.Shape, QMessageBox.StandardButton), and flake8 issues are fixed (no behaviour change).
     - Friendlier plugin description.
     0.2.0:

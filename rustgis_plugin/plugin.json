@@ -1,7 +1,7 @@
 {
   "id": "aerial-survey-flight-planner",
   "name": "Aerial Survey Flight Planner",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Partition UAV survey AOIs and corridors into compact equal-area flight blocks with automated GCPs, QC check points, D-RTK bases, and DJI Pilot 2 StandardKML export.",
   "author": "Mustafa Mohammedain",
   "homepage": "https://github.com/MustafaMohammedain/aerial-survey-flight-planner",

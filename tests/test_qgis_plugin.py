@@ -4,6 +4,7 @@ Run from the project folder:
     python -B -m unittest tests/test_qgis_plugin.py -v
 """
 
+import io
 import json
 import os
 import shutil
@@ -20,7 +21,7 @@ TOOLS_ROOT = ROOT / "tools"
 sys.path.insert(0, str(PLUGIN_ROOT))
 sys.path.insert(0, str(TOOLS_ROOT))
 
-from aerial_survey_flight_planner.core import engine as py_eng, geodesy as py_geo, geometry as py_geom, writers as py_wr  # noqa: E402
+from aerial_survey_flight_planner.core import crs as py_crs, engine as py_eng, geodesy as py_geo, geometry as py_geom, overlap as py_ov, wpml as py_wpml, writers as py_wr  # noqa: E402
 import build_qgis_plugin  # noqa: E402
 
 
@@ -178,9 +179,10 @@ class TestQgisPluginCore(unittest.TestCase):
             version, count, size, warnings = build_qgis_plugin.build_zip(
                 src_dir=str(PLUGIN_ROOT / "aerial_survey_flight_planner"),
                 zip_path=str(zip_out),
-                strict=False,
+                strict=True,
             )
-            self.assertEqual(version, "0.2.1")
+            self.assertEqual(warnings, [])
+            self.assertEqual(version, "0.3.0")
             self.assertGreaterEqual(count, 15)
             self.assertLess(size, build_qgis_plugin.MAX_ZIP_BYTES)
             with zipfile.ZipFile(zip_out, "r") as zf:
@@ -188,12 +190,56 @@ class TestQgisPluginCore(unittest.TestCase):
                 self.assertIn("aerial_survey_flight_planner/metadata.txt", names)
                 self.assertIn("aerial_survey_flight_planner/LICENSE", names)
                 self.assertIn("aerial_survey_flight_planner/icon.png", names)
-                self.assertIn("aerial_survey_flight_planner/ui/dock_widget.py", names)
-                self.assertIn("aerial_survey_flight_planner/ui/web_dialog.py", names)
-                self.assertIn("aerial_survey_flight_planner/web/index.html", names)
+                self.assertIn("aerial_survey_flight_planner/ui/dialog.py", names)
+                self.assertIn("aerial_survey_flight_planner/core/wpml.py", names)
+                self.assertIn("aerial_survey_flight_planner/core/overlap.py", names)
+                self.assertNotIn("aerial_survey_flight_planner/ui/web_dialog.py", names)
+                self.assertNotIn("aerial_survey_flight_planner/ui/dock_widget.py", names)
+                self.assertFalse(any(n.startswith("aerial_survey_flight_planner/web/") for n in names))
                 self.assertTrue(all(n.startswith("aerial_survey_flight_planner/") for n in names))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_qgis_core_crs_wpml_and_overlap(self):
+        rec_om = py_crs.recommend_crs(58.5, 23.6)
+        self.assertEqual([c["code"] for c in rec_om["top"]], ["EPSG:3440", "EPSG:9296", "EPSG:32640"])
+
+        feats = self._ll_square_with_hole()
+        res = py_eng.plan(feats, {"area": 1.0, "mode": "target", "camera": "m3e", "alt": 100.0})
+        seg = res["segments"][0]
+        kmz_bytes = py_wpml.segment_wpml_kmz(seg["name"], seg, res["params"])
+        with zipfile.ZipFile(io.BytesIO(kmz_bytes), "r") as zf:
+            self.assertEqual(sorted(zf.namelist()), ["wpmz/template.kml", "wpmz/waylines.wpml"])
+
+        stations = py_ov.generate_preflight_stations(res["segments"], res["params"])
+        self.assertGreater(len(stations), 10)
+        ov = py_ov.compute_overlap_grid(stations, py_wpml.camera_of(res["params"]), cell_m=20.0)
+        self.assertGreater(ov["stats"]["mean_overlap"], 2.0)
+        self.assertGreater(ov["stats"]["gsd_mean_cm"], 1.0)
+        ov_fast = py_ov.compute_overlap_grid(stations, py_wpml.camera_of(res["params"]), compute_rasters=False)
+        self.assertEqual(ov_fast["overlap_grid"], [])
+        self.assertEqual(ov_fast["stats"]["footprints_count"], len(stations))
+
+    def test_ui_and_processing_modules_parse_cleanly(self):
+        import ast
+
+        plugin_dir = PLUGIN_ROOT / "aerial_survey_flight_planner"
+        for rel in (
+            "plugin.py",
+            "ui/compat.py",
+            "ui/styling.py",
+            "ui/dialog.py",
+            "processing/algorithm.py",
+        ):
+            src = (plugin_dir / rel).read_text(encoding="utf-8")
+            ast.parse(src, filename=rel)
+
+        dialog_src = (plugin_dir / "ui/dialog.py").read_text(encoding="utf-8")
+        self.assertIn("Basic", dialog_src)
+        self.assertIn("Advanced", dialog_src)
+        self.assertIn("toggle_dock", dialog_src)
+        self.assertIn("_set_pinned_on_top", dialog_src)
+        self.assertIn("_browse_input_file", dialog_src)
 
 
 if __name__ == "__main__":

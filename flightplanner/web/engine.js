@@ -29,6 +29,7 @@
     return { a, f, b: a * (1 - f), e2, ep2: e2 / (1 - e2), e: Math.sqrt(e2) };
   }
   const WGS84 = ellipsoid(6378137, 298.257223563);
+  const GRS80 = ellipsoid(6378137, 298.257222101);
   const CLARKE80 = ellipsoid(6378249.145, 293.465);
 
   function TM(ell, lon0, k0 = 0.9996, fe = 500000, fn = 0) {
@@ -130,8 +131,9 @@
   const TM_CACHE = new Map();
   function tmFor(key, make) { let t = TM_CACHE.get(key); if (!t) { t = make(); TM_CACHE.set(key, t); } return t; }
 
-  /* Output systems for point lists. key: 'psd93-utm40' | 'psd93-utm39' | 'wgs84-utm' (zone from data) |
-     'wgs84-utmNN[n|s]' | 'wgs84-geo'. Returns {label, short, code, projected, fwd(lon, lat) -> [x, y], inv(x, y) -> [lon, lat]}. */
+  /* Output systems for point lists. key: 'psd93-utm40' | 'psd93-utm39' | 'ongd17-utm39|40|41' |
+     'ongd14-utm39|40' | 'etrs89-utmNN' | 'nad83-utmNN' | 'gda2020-mgaNN' | 'wgs84-utm' |
+     'wgs84-utmNN[n|s]' | 'wgs84-geo'. Returns {key, label, short, code, projected, fwd(lon, lat), inv(x, y)}. */
   function outputCrs(key, lonHint = 57, latHint = 22) {
     if (key === 'psd93-utm40' || key === 'psd93-utm39') {
       const z = key === 'psd93-utm39' ? 39 : 40;
@@ -139,6 +141,41 @@
       return { key, label: `PSD93 / UTM zone ${z}N`, short: `PSD93 UTM ${z}N`, code: 'EPSG:' + (3400 + z), projected: true,
         fwd: (lon, lat) => { const p = wgs84ToPsd93(lon, lat); return tm.fwd(p[0], p[1]); },
         inv: (x, y) => { const g = tm.inv(x, y), w = psd93ToWgs84(g[0], g[1]); return [w[0], w[1]]; } };
+    }
+    const mOngd17 = /^ongd17-utm(39|40|41)$/i.exec(key);
+    if (mOngd17) {
+      const z = +mOngd17[1];
+      const tm = tmFor('ongd17_' + z, () => TM(GRS80, z * 6 - 183));
+      return { key, label: `ONGD17 / UTM zone ${z}N`, short: `ONGD17 UTM ${z}N`, code: 'EPSG:' + (9256 + z), projected: true,
+        fwd: (lon, lat) => tm.fwd(lon, lat), inv: (x, y) => tm.inv(x, y) };
+    }
+    const mOngd14 = /^ongd14-utm(39|40)$/i.exec(key);
+    if (mOngd14) {
+      const z = +mOngd14[1];
+      const tm = tmFor('ongd14_' + z, () => TM(GRS80, z * 6 - 183));
+      return { key, label: `ONGD14 / UTM zone ${z}N`, short: `ONGD14 UTM ${z}N`, code: 'EPSG:' + (7335 + z), projected: true,
+        fwd: (lon, lat) => tm.fwd(lon, lat), inv: (x, y) => tm.inv(x, y) };
+    }
+    const mEtrs = /^etrs89-utm(\d{1,2})n?$/i.exec(key);
+    if (mEtrs && +mEtrs[1] >= 28 && +mEtrs[1] <= 38) {
+      const z = +mEtrs[1];
+      const tm = tmFor('etrs_' + z, () => TM(GRS80, z * 6 - 183));
+      return { key, label: `ETRS89 / UTM zone ${z}N`, short: `ETRS89 UTM ${z}N`, code: 'EPSG:' + (25800 + z), projected: true,
+        fwd: (lon, lat) => tm.fwd(lon, lat), inv: (x, y) => tm.inv(x, y) };
+    }
+    const mNad = /^nad83-utm(\d{1,2})n?$/i.exec(key);
+    if (mNad && +mNad[1] >= 1 && +mNad[1] <= 23) {
+      const z = +mNad[1];
+      const tm = tmFor('nad_' + z, () => TM(GRS80, z * 6 - 183));
+      return { key, label: `NAD83 / UTM zone ${z}N`, short: `NAD83 UTM ${z}N`, code: 'EPSG:' + (26900 + z), projected: true,
+        fwd: (lon, lat) => tm.fwd(lon, lat), inv: (x, y) => tm.inv(x, y) };
+    }
+    const mGda = /^gda2020-mga(\d{1,2})s?$/i.exec(key);
+    if (mGda && +mGda[1] >= 49 && +mGda[1] <= 56) {
+      const z = +mGda[1];
+      const tm = tmFor('gda_' + z, () => TM(GRS80, z * 6 - 183, 0.9996, 500000, 10000000));
+      return { key, label: `GDA2020 / MGA zone ${z}`, short: `GDA2020 MGA ${z}`, code: 'EPSG:' + (7800 + z), projected: true,
+        fwd: (lon, lat) => tm.fwd(lon, lat), inv: (x, y) => tm.inv(x, y) };
     }
     if (key === 'wgs84-geo') return { key, label: 'WGS 84 (lat/lon)', short: 'WGS 84', code: 'EPSG:4326', projected: false, fwd: (lon, lat) => [lon, lat], inv: (x, y) => [x, y] };
     const m = /^wgs84-utm(\d+)([ns])?$/i.exec(key);
@@ -148,6 +185,52 @@
     const tm = tmFor('w' + z + hemi, () => TM(WGS84, z * 6 - 183, 0.9996, 500000, south ? 10000000 : 0));
     return { key, label: `WGS 84 / UTM zone ${z}${hemi}`, short: `WGS 84 UTM ${z}${hemi}`, code: 'EPSG:' + ((south ? 32700 : 32600) + z), projected: true,
       fwd: (lon, lat) => tm.fwd(lon, lat), inv: (x, y) => { const g = tm.inv(x, y); return [g[0], g[1]]; } };
+  }
+
+  function crsItem(key, lon = 57, lat = 22) {
+    const c = outputCrs(key, lon, lat);
+    return { key, code: c.code, label: `${c.label} (${c.code})`, short: c.short };
+  }
+
+  function recommendCrs(lon, lat) {
+    const z = utmZone(lon);
+    const hemi = lat < 0 ? 's' : 'n';
+    const cm = z * 6 - 183;
+    let neighbor = lon >= cm ? Math.min(60, z + 1) : Math.max(1, z - 1);
+    if (neighbor === z) neighbor = z === 1 ? 2 : z - 1;
+    let region, topKeys, otherKeys;
+    if (lon >= 51.5 && lon <= 60.5 && lat >= 16.0 && lat <= 26.8) {
+      if (lon >= 54.0) {
+        region = 'Oman (UTM 40N)';
+        topKeys = ['psd93-utm40', 'ongd17-utm40', 'wgs84-utm40n'];
+        otherKeys = ['psd93-utm39', 'ongd17-utm39', 'wgs84-utm39n', 'wgs84-utm'];
+      } else {
+        region = 'Oman (UTM 39N)';
+        topKeys = ['psd93-utm39', 'ongd17-utm39', 'wgs84-utm39n'];
+        otherKeys = ['psd93-utm40', 'ongd17-utm40', 'wgs84-utm40n', 'wgs84-utm'];
+      }
+    } else if (lon >= -10.5 && lon <= 32.0 && lat >= 35.0 && lat <= 71.5 && z >= 28 && z <= 38) {
+      region = `Europe (UTM ${z}N)`;
+      topKeys = [`etrs89-utm${z}`, `wgs84-utm${z}n`, `wgs84-utm${neighbor}n`];
+      otherKeys = ['wgs84-utm'];
+    } else if (lon >= -168.0 && lon <= -52.0 && lat >= 24.0 && lat <= 72.0 && z >= 1 && z <= 23) {
+      region = `North America (UTM ${z}N)`;
+      topKeys = [`nad83-utm${z}`, `wgs84-utm${z}n`, `wgs84-utm${neighbor}n`];
+      otherKeys = ['wgs84-utm'];
+    } else if (lon >= 112.0 && lon <= 154.0 && lat >= -44.0 && lat <= -10.0 && z >= 49 && z <= 56) {
+      region = `Australia (MGA ${z})`;
+      topKeys = [`gda2020-mga${z}`, `wgs84-utm${z}s`, `wgs84-utm${neighbor}s`];
+      otherKeys = ['wgs84-utm'];
+    } else {
+      region = `Global (UTM ${z}${hemi.toUpperCase()})`;
+      topKeys = [`wgs84-utm${z}${hemi}`, `wgs84-utm${neighbor}${hemi}`, 'wgs84-utm'];
+      otherKeys = ['psd93-utm40', 'ongd17-utm40'];
+    }
+    return {
+      region,
+      top: topKeys.map(k => crsItem(k, lon, lat)),
+      others: otherKeys.map(k => crsItem(k, lon, lat)),
+    };
   }
 
   /* A local metric frame centred on (lon0, lat0): true scale, x east, y north. */
@@ -2703,11 +2786,186 @@
   function centroidLL(Q) { const r = Q[0]; let x = 0, y = 0; for (const p of r) { x += p[0]; y += p[1]; } return [x / r.length, y / r.length]; }
   function angleAround(p, c) { return c ? (Math.atan2(p.lon - c[0], p.lat - c[1]) + 2 * Math.PI) % (2 * Math.PI) : 0; }
 
+  /* Project one camera station's 4 corners onto flat ground (or groundZ) -> {id, lon, lat, agl, gsd, ring}. */
+  function stationFootprint(st, cam, groundZ = 0, frame = null) {
+    const w = Math.max(0.1, +cam.w || 35.9), h = Math.max(0.1, +cam.h || 24.0);
+    const f = Math.max(0.1, +cam.f || 35.0), px = Math.max(1, +cam.px || 8192);
+    const zCam = st.z != null ? +st.z : (+st.alt || 100);
+    const agl = Math.max(1, zCam - groundZ);
+    const gsd = agl * w / px / f * 100;
+    const pRad = Math.max(-60, Math.min(60, +st.pitch || 0)) * D2R;
+    const rRad = Math.max(-60, Math.min(60, +st.roll || 0)) * D2R;
+    const yRad = (+st.yaw || 0) * D2R;
+    const cr = Math.cos(rRad), sr = Math.sin(rRad), cp = Math.cos(pRad), sp = Math.sin(pRad), cy = Math.cos(yRad), sy = Math.sin(yRad);
+    const fr = frame || localFrame(st.lon, st.lat);
+    const [sx, sy0] = frame ? fr.fwd(st.lon, st.lat) : [0, 0];
+    const corners = [[-w / 2, h / 2], [w / 2, h / 2], [w / 2, -h / 2], [-w / 2, -h / 2]];
+    const ring = corners.map(([cx, cy0]) => {
+      const x1 = cx * cr - f * sr, y1 = cy0, z1 = -cx * sr - f * cr;
+      const x2 = x1, y2 = y1 * cp - z1 * sp, z2 = y1 * sp + z1 * cp;
+      const rx = x2 * cy + y2 * sy, ry = -x2 * sy + y2 * cy, rz = Math.min(-1e-3, z2);
+      const t = agl / (-rz);
+      return fr.inv(sx + rx * t, sy0 + ry * t);
+    });
+    return { id: st.id || '', segment: st.segment || '', lon: st.lon, lat: st.lat, agl, gsd, ring };
+  }
+
+  function cameraFootprints(planObj, q) {
+    if (!planObj || !planObj.segments || !planObj.segments.length) return [];
+    q = { ...DEFAULTS, ...(q || {}) };
+    const fp = flightParams(q);
+    const halfAcross = fp.across * 0.5, halfAlong = fp.along * 0.5;
+    const agl = Math.max(1, +q.alt || 100);
+    const out = [];
+    let seq = 1;
+    for (const s of planObj.segments) {
+      const lines = (s.kind === 'corridor' && s.line) ? corridorLines(s.line, Math.max(1, +q.corridorWidth || 100), q) : flightLines(s.fly, q);
+      if (!lines.length) continue;
+      const fr = localFrame(lines[0][0][0], lines[0][0][1]);
+      for (const ln of lines) {
+        if (ln.length < 2) continue;
+        const loc = ln.map(p => fr.fwd(p[0], p[1]));
+        const cum = [0];
+        for (let i = 1; i < loc.length; i++) cum.push(cum[i - 1] + Math.hypot(loc[i][0] - loc[i - 1][0], loc[i][1] - loc[i - 1][1]));
+        const total = cum[cum.length - 1];
+        if (total < 0.1) continue;
+        const nShots = Math.max(2, Math.floor(total / fp.shotSp + 1e-9) + 1);
+        const step = total / Math.max(1, nShots - 1);
+        for (let sh = 0; sh < nShots; sh++) {
+          const dist = Math.min(total, sh * step);
+          let k = 0;
+          while (k < cum.length - 2 && cum[k + 1] < dist) k++;
+          const dx = loc[k + 1][0] - loc[k][0], dy = loc[k + 1][1] - loc[k][1];
+          const segL = Math.max(1e-9, cum[k + 1] - cum[k]), t = Math.max(0, Math.min(1, (dist - cum[k]) / segL));
+          const x = loc[k][0] + t * dx, y = loc[k][1] + t * dy;
+          const dLen = Math.hypot(dx, dy) || 1, ux = dx / dLen, uy = dy / dLen;
+          // Right vector (rx, ry) = (uy, -ux), forward vector = (ux, uy)
+          const rx = uy * halfAcross, ry = -ux * halfAcross, fx = ux * halfAlong, fy = uy * halfAlong;
+          const [lon, lat] = fr.inv(x, y);
+          const ring = [
+            fr.inv(x - rx + fx, y - ry + fy),
+            fr.inv(x + rx + fx, y + ry + fy),
+            fr.inv(x + rx - fx, y + ry - fy),
+            fr.inv(x - rx - fx, y - ry - fy),
+          ];
+          out.push({ id: `SIM-${seq++}`, segment: s.name, segId: s.id, lon, lat, agl, gsd: fp.gsd, ring });
+        }
+      }
+    }
+    return out;
+  }
+
+  function parseEoCsv(text, crsObj = null, defaultAlt = 100, groundZ = 0) {
+    const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+    if (lines.length < 2) return { stations: [], warnings: ['EO file needs header + data rows.'] };
+    const delim = lines[0].includes('\t') ? '\t' : (lines[0].includes(';') ? ';' : ',');
+    const split = ln => ln.split(delim).map(c => c.trim().replace(/^"|"$/g, ''));
+    const hdr = split(lines[0]).map(h => h.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''));
+    const findCol = names => hdr.findIndex(h => names.includes(h) || names.some(a => h.startsWith(a + '_') || h.endsWith('_' + a)));
+    const iId = findCol(['image', 'photo', 'filename', 'file', 'name', 'id', 'station']);
+    const iLat = findCol(['lat', 'latitude', 'y_lat']);
+    const iLon = findCol(['lon', 'lng', 'long', 'longitude', 'x_lon']);
+    const iE = findCol(['easting', 'east', 'x', 'e']);
+    const iN = findCol(['northing', 'north', 'y', 'n']);
+    const iAlt = findCol(['alt', 'altitude', 'z', 'height', 'elev', 'elevation', 'agl']);
+    const iYaw = findCol(['yaw', 'kappa', 'heading', 'azimuth', 'az', 'course']);
+    const iPitch = findCol(['pitch', 'phi', 'tilt']);
+    const iRoll = findCol(['roll', 'omega', 'bank']);
+    const hasLL = iLat >= 0 && iLon >= 0, hasEN = iE >= 0 && iN >= 0;
+    if (!hasLL && !hasEN) return { stations: [], warnings: ['No Lat/Lon or Easting/Northing columns found.'] };
+
+    const stations = [], pitches = [];
+    for (let r = 1; r < lines.length; r++) {
+      const cols = split(lines[r]);
+      let lon, lat;
+      if (hasLL && (!crsObj || !hasEN)) { lat = +cols[iLat]; lon = +cols[iLon]; }
+      else if (hasEN && crsObj) { [lon, lat] = crsObj.inv(+cols[iE], +cols[iN]); }
+      else continue;
+      if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) continue;
+      const alt = iAlt >= 0 && cols[iAlt] !== '' && Number.isFinite(+cols[iAlt]) ? +cols[iAlt] : (defaultAlt + groundZ);
+      const yaw = iYaw >= 0 && cols[iYaw] !== '' && Number.isFinite(+cols[iYaw]) ? +cols[iYaw] : null;
+      const pitch = iPitch >= 0 && cols[iPitch] !== '' && Number.isFinite(+cols[iPitch]) ? +cols[iPitch] : 0;
+      const roll = iRoll >= 0 && cols[iRoll] !== '' && Number.isFinite(+cols[iRoll]) ? +cols[iRoll] : 0;
+      pitches.push(pitch);
+      stations.push({ id: iId >= 0 ? cols[iId] : `EO-${r}`, segment: 'EO', lon, lat, z: alt, yaw, pitch, roll });
+    }
+    if (!stations.length) return { stations: [], warnings: ['No valid EO rows found.'] };
+    const medP = [...pitches].sort((a, b) => a - b)[Math.floor(pitches.length / 2)];
+    if (medP < -45) for (const s of stations) s.pitch += 90;
+    else if (medP > 45) for (const s of stations) s.pitch -= 90;
+    if (stations.some(s => s.yaw == null)) {
+      const fr = localFrame(stations[0].lon, stations[0].lat);
+      const locs = stations.map(s => fr.fwd(s.lon, s.lat));
+      for (let i = 0; i < stations.length; i++) {
+        if (stations[i].yaw != null) continue;
+        const k = i + 1 < locs.length ? i : Math.max(0, i - 1);
+        const m = i + 1 < locs.length ? i + 1 : i;
+        stations[i].yaw = (Math.atan2(locs[m][0] - locs[k][0], locs[m][1] - locs[k][1]) * R2D + 360) % 360;
+      }
+    }
+    return { stations, warnings: [] };
+  }
+
+  function overlapGrid(footprints, cellM = 0) {
+    if (!footprints || !footprints.length) return null;
+    const meanLon = footprints.reduce((a, f) => a + f.lon, 0) / footprints.length;
+    const meanLat = footprints.reduce((a, f) => a + f.lat, 0) / footprints.length;
+    const fr = localFrame(meanLon, meanLat);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const quads = footprints.map(fp => fp.ring.map(p => {
+      const xy = fr.fwd(p[0], p[1]);
+      if (xy[0] < x0) x0 = xy[0]; if (xy[0] > x1) x1 = xy[0];
+      if (xy[1] < y0) y0 = xy[1]; if (xy[1] > y1) y1 = xy[1];
+      return xy;
+    }));
+    const span = Math.max(10, x1 - x0, y1 - y0);
+    let cell = cellM > 0 ? cellM : Math.max(3, Math.min(50, Math.round(span / 120)));
+    while (span / cell > 350) cell *= 1.5;
+    const width = Math.max(1, Math.ceil((x1 - x0) / cell));
+    const height = Math.max(1, Math.ceil((y1 - y0) / cell));
+    const counts = new Uint16Array(width * height);
+    const inQ = (x, y, q) => {
+      let pos = false, neg = false;
+      for (let i = 0; i < 4; i++) {
+        const a = q[i], b = q[(i + 1) % 4];
+        const c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+        if (c > 0) pos = true; else if (c < 0) neg = true;
+        if (pos && neg) return false;
+      }
+      return true;
+    };
+    for (const q of quads) {
+      const c0 = Math.max(0, Math.floor((Math.min(q[0][0], q[1][0], q[2][0], q[3][0]) - x0) / cell));
+      const c1 = Math.min(width - 1, Math.floor((Math.max(q[0][0], q[1][0], q[2][0], q[3][0]) - x0) / cell));
+      const r0 = Math.max(0, Math.floor((y1 - Math.max(q[0][1], q[1][1], q[2][1], q[3][1])) / cell));
+      const r1 = Math.min(height - 1, Math.floor((y1 - Math.min(q[0][1], q[1][1], q[2][1], q[3][1])) / cell));
+      for (let r = r0; r <= r1; r++) {
+        const cy = y1 - (r + 0.5) * cell, off = r * width;
+        for (let c = c0; c <= c1; c++) if (inQ(x0 + (c + 0.5) * cell, cy, q)) counts[off + c]++;
+      }
+    }
+    const vals = [];
+    for (let i = 0; i < counts.length; i++) if (counts[i] > 0) vals.push(counts[i]);
+    const n = Math.max(1, vals.length);
+    const gsdVals = footprints.map(f => f.gsd);
+    const [lon0, lat1] = fr.inv(x0, y1), [lon1, lat0] = fr.inv(x0 + width * cell, y1 - height * cell);
+    return {
+      width, height, cellM: cell, lon0, lat0, lon1, lat1, counts,
+      stats: {
+        stations: footprints.length,
+        meanOverlap: vals.length ? vals.reduce((a, b) => a + b, 0) / n : 0,
+        pctGe5: vals.length ? 100 * vals.filter(v => v >= 5).length / n : 0,
+        gsdMean: gsdVals.reduce((a, b) => a + b, 0) / Math.max(1, gsdVals.length),
+      },
+    };
+  }
+
   return {
     // geodesy
-    WGS84, CLARKE80, TM, utmZone, outputCrs, localFrame, wgs84ToPsd93, psd93ToWgs84,
-    // planning
+    WGS84, GRS80, CLARKE80, TM, utmZone, outputCrs, recommendCrs, localFrame, wgs84ToPsd93, psd93ToWgs84,
+    // planning & overlap
     plan, DEFAULTS, CAMERAS, optionsOf, segmentPart, planPart, zonesOf, placeControl, placeBases, flightParams, estimateFlight, flightLines, estimateCorridor, corridorLines,
+    stationFootprint, cameraFootprints, parseEoCsv, overlapGrid,
     planCorridor, bufferLine, lineLength, pushChords, chordSplit, commonEdges, sharedSites,
     // segmentation
     segmentZone, bestSegmentation, costOf, COUNT,

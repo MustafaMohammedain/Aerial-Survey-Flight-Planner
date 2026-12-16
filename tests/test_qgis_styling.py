@@ -98,6 +98,14 @@ class TestQgisStyling(unittest.TestCase):
         shared = [f for f in layers["points"].getFeatures() if f["seg_count"] > 1]
         self.assertTrue(shared, "L-shape plan should share GCPs between blocks")
 
+        # Scale-gated labels on control points & bases to keep overview maps clutter-free
+        pts_pal = layers["points"].labeling().settings()
+        self.assertTrue(pts_pal.scaleVisibility)
+        self.assertLessEqual(pts_pal.maximumScale, 25000.0)
+        bases_pal = layers["bases"].labeling().settings()
+        self.assertTrue(bases_pal.scaleVisibility)
+        self.assertLessEqual(styling.BLOCK_FILL_ALPHA, 40)
+
     def test_processing_post_processor_survives_and_persists_style(self):
         from processing.core.Processing import Processing
         import processing

@@ -2,15 +2,15 @@
 # Copyright (c) 2026 Mustafa Mohammedain
 """Built-in QGIS symbology, labels, and Processing post-processors for plan layers.
 
-Colours match the standalone Web UI (``flightplanner/web/app.js``) and the DJI /
-controller KML icons: GCP red triangles, QC cyan targets, D-RTK amber squares and
-adjacency-coloured flight blocks.
+Colours match the desktop app and the DJI / controller KML icons:
+GCP red triangles, QC cyan targets, D-RTK amber squares and adjacency-coloured flight blocks.
 """
 
 import collections
 import contextlib
 
 from qgis.core import (
+    QgsColorRampShader,
     QgsFillSymbol,
     QgsLineSymbol,
     QgsMapLayer,
@@ -18,26 +18,34 @@ from qgis.core import (
     QgsPalLayerSettings,
     QgsProcessingLayerPostProcessorInterface,
     QgsProperty,
+    QgsRasterLayer,
+    QgsRasterShader,
     QgsRuleBasedRenderer,
     QgsSimpleLineSymbolLayer,
     QgsSimpleMarkerSymbolLayer,
+    QgsSingleBandPseudoColorRenderer,
     QgsSingleSymbolRenderer,
     QgsTextBufferSettings,
     QgsTextFormat,
     QgsVectorLayer,
     QgsVectorLayerSimpleLabeling,
 )
-from qgis.PyQt.QtGui import QColor
+from qgis.PyQt.QtGui import QColor, QFont
 
 from ..core.colors import PALETTE, POINT_COLORS
 from .compat import (
+    FONT_DEMIBOLD,
     GEOM_LINE,
     GEOM_POLYGON,
     LABEL_AROUND_POINT,
     LABEL_HORIZONTAL,
+    LABEL_PROP_SHOW,
+    LABEL_PROP_SIZE,
     PROP_FILL_COLOR,
     PROP_LAYER_ENABLED,
+    PROP_SIZE,
     PROP_STROKE_COLOR,
+    PROP_STROKE_WIDTH,
     log_message,
 )
 
@@ -47,7 +55,7 @@ BASE_COLOR = POINT_COLORS["base"]
 WARN_COLOR = "#f04747"
 INK = "#1e293b"
 
-BLOCK_FILL_ALPHA = 46  # of 255 (~18 %) — readable over imagery without hiding it
+BLOCK_FILL_ALPHA = 32  # of 255 (~12.5 %) — airy over imagery without hiding it
 
 
 def _field_names(layer):
@@ -57,31 +65,68 @@ def _field_names(layer):
 # ----------------------------------------------------------------------------
 # Labels
 # ----------------------------------------------------------------------------
-def _apply_labels(layer, expression, color_hex=INK, size_pt=8.5, is_point=False, is_expression=False):
+def _apply_labels(
+    layer,
+    expression,
+    color_hex=INK,
+    size_pt=8.0,
+    is_point=False,
+    is_expression=False,
+    priority=5,
+    max_scale=0,
+    dist_mm=1.1,
+    buf_mm=0.7,
+    buf_opacity=0.88,
+    bold=False,
+    dd_size_expr=None,
+    dd_show_expr=None,
+    fit_in_polygon=False,
+):
     if not isinstance(layer, QgsVectorLayer):
         return
     pal = QgsPalLayerSettings()
     pal.fieldName = expression
     pal.isExpression = bool(is_expression)
+    pal.priority = int(priority)
+    if max_scale and max_scale > 0:
+        pal.scaleVisibility = True
+        pal.maximumScale = float(max_scale)
     if is_point:
         pal.placement = LABEL_AROUND_POINT
-        pal.dist = 1.4
+        pal.dist = float(dist_mm)
     else:
         # Horizontal = best free spot inside the polygon, so labels dodge GCP/QC markers
         pal.placement = LABEL_HORIZONTAL
         pal.centroidInside = True
+        if fit_in_polygon:
+            with contextlib.suppress(AttributeError):
+                pal.fitInPolygonOnly = True
 
     fmt = QgsTextFormat()
+    if bold:
+        font = QFont()
+        font.setWeight(FONT_DEMIBOLD)
+        fmt.setFont(font)
     fmt.setSize(size_pt)
     fmt.setColor(QColor(color_hex))
 
     buf = QgsTextBufferSettings()
     buf.setEnabled(True)
-    buf.setSize(0.9)
+    buf.setSize(float(buf_mm))
     buf.setColor(QColor("#ffffff"))
+    with contextlib.suppress(AttributeError):
+        buf.setOpacity(float(buf_opacity))
     fmt.setBuffer(buf)
 
     pal.setFormat(fmt)
+    if dd_size_expr or dd_show_expr:
+        props = pal.dataDefinedProperties()
+        if dd_size_expr:
+            props.setProperty(LABEL_PROP_SIZE, QgsProperty.fromExpression(dd_size_expr))
+        if dd_show_expr:
+            props.setProperty(LABEL_PROP_SHOW, QgsProperty.fromExpression(dd_show_expr))
+        pal.setDataDefinedProperties(props)
+
     layer.setLabeling(QgsVectorLayerSimpleLabeling(pal))
     layer.setLabelsEnabled(True)
 
@@ -99,31 +144,38 @@ def _block_color_expression(layer):
 
 
 def style_blocks_layer(layer):
-    """Adjacency-coloured outlines + light fill, red dashed halo on blocks with checks, rich labels."""
+    """Adjacency-coloured outlines + airy fill, red dashed halo on blocks with checks, scale-aware labels."""
     if not isinstance(layer, QgsVectorLayer):
         return
     color_expr = _block_color_expression(layer)
     sym = QgsFillSymbol.createSimple({
-        "color": "79,179,154,46",
+        "color": f"79,179,154,{BLOCK_FILL_ALPHA}",
         "outline_color": PALETTE[0],
-        "outline_width": "0.6",
+        "outline_width": "0.48",
         "outline_width_unit": "MM",
     })
     fill = sym.symbolLayer(0)
     if fill is not None:
         fill.setDataDefinedProperty(PROP_STROKE_COLOR, QgsProperty.fromExpression(color_expr))
         fill.setDataDefinedProperty(
+            PROP_STROKE_WIDTH,
+            QgsProperty.fromExpression(
+                "CASE WHEN @map_scale > 50000 THEN 0.38 WHEN @map_scale > 20000 THEN 0.50 ELSE 0.65 END"
+            ),
+        )
+        fill.setDataDefinedProperty(
             PROP_FILL_COLOR,
             QgsProperty.fromExpression(f"set_color_part({color_expr}, 'alpha', {BLOCK_FILL_ALPHA})"),
         )
 
-    if "checks" in _field_names(layer):
+    names = _field_names(layer)
+    if "checks" in names:
         warn = QgsSimpleLineSymbolLayer.create({
             "line_color": WARN_COLOR,
-            "line_width": "0.5",
+            "line_width": "0.38",
             "line_width_unit": "MM",
             "line_style": "dash",
-            "offset": "-0.6",
+            "offset": "-0.45",
             "offset_unit": "MM",
         })
         warn.setDataDefinedProperty(
@@ -133,16 +185,38 @@ def style_blocks_layer(layer):
 
     layer.setRenderer(QgsSingleSymbolRenderer(sym))
 
-    names = _field_names(layer)
-    parts = ["\"name\""]
+    warn_pfx = "if(length(coalesce(\"checks\", '')) > 0, '⚠ ', '')" if "checks" in names else "''"
+    short_lbl = f"{warn_pfx} || \"name\""
+    detail_parts = []
     if "area_km2" in names:
-        parts.append("format_number(\"area_km2\", 2) || ' km²'")
+        detail_parts.append("format_number(\"area_km2\", 2) || ' km²'")
     if "flight_min" in names:
-        parts.append("format_number(\"flight_min\", 0) || ' min'")
-    expr = " || '\\n' || ".join(parts)
-    if "checks" in names:
-        expr = f"if(length(coalesce(\"checks\", '')) > 0, '⚠ ', '') || {expr}"
-    _apply_labels(layer, expr, color_hex="#0f172a", size_pt=8.5, is_expression=True)
+        detail_parts.append("format_number(\"flight_min\", 0) || ' min'")
+    if detail_parts:
+        detail_expr = " || ' · ' || ".join(detail_parts)
+        full_lbl = f"{short_lbl} || '\\n' || {detail_expr}"
+        expr = f"if(@map_scale > 25000, {short_lbl}, {full_lbl})"
+    else:
+        expr = short_lbl
+
+    dd_show = (
+        "coalesce(sqrt(\"area_km2\" * 1000000.0) / max(@map_scale, 1) * 1000.0, 20.0) >= 6.5"
+        if "area_km2" in names
+        else None
+    )
+    _apply_labels(
+        layer,
+        expr,
+        color_hex="#0f172a",
+        size_pt=8.0,
+        is_expression=True,
+        priority=8,
+        buf_mm=0.75,
+        bold=True,
+        dd_size_expr="CASE WHEN @map_scale > 80000 THEN 6.5 WHEN @map_scale > 35000 THEN 7.5 ELSE 8.5 END",
+        dd_show_expr=dd_show,
+        fit_in_polygon=True,
+    )
 
 
 def style_cores_layer(layer):
@@ -183,21 +257,45 @@ def _gcp_symbol(shared=False):
         "name": "triangle",
         "color": GCP_COLOR,
         "outline_color": "#ffffff",
-        "outline_width": "0.4",
+        "outline_width": "0.30",
         "outline_width_unit": "MM",
-        "size": "3.6",
+        "size": "2.4",
         "size_unit": "MM",
     })
+    tri = sym.symbolLayer(0)
+    if tri is not None:
+        tri.setDataDefinedProperty(
+            PROP_SIZE,
+            QgsProperty.fromExpression(
+                "CASE WHEN @map_scale > 80000 THEN 1.5 WHEN @map_scale > 40000 THEN 1.9 "
+                "WHEN @map_scale > 15000 THEN 2.5 ELSE 3.2 END"
+            ),
+        )
+        tri.setDataDefinedProperty(
+            PROP_STROKE_WIDTH,
+            QgsProperty.fromExpression("CASE WHEN @map_scale > 40000 THEN 0.22 ELSE 0.35 END"),
+        )
     if shared:
         ring = QgsSimpleMarkerSymbolLayer.create({
             "name": "circle",
             "color": "0,0,0,0",
             "outline_color": GCP_COLOR,
-            "outline_width": "0.45",
+            "outline_width": "0.30",
             "outline_width_unit": "MM",
-            "size": "6.0",
+            "size": "3.8",
             "size_unit": "MM",
         })
+        ring.setDataDefinedProperty(
+            PROP_SIZE,
+            QgsProperty.fromExpression(
+                "CASE WHEN @map_scale > 80000 THEN 2.3 WHEN @map_scale > 40000 THEN 2.9 "
+                "WHEN @map_scale > 15000 THEN 3.8 ELSE 4.8 END"
+            ),
+        )
+        ring.setDataDefinedProperty(
+            PROP_STROKE_WIDTH,
+            QgsProperty.fromExpression("CASE WHEN @map_scale > 40000 THEN 0.25 ELSE 0.35 END"),
+        )
         sym.insertSymbolLayer(0, ring)
     return sym
 
@@ -207,20 +305,36 @@ def _qc_symbol():
         "name": "circle",
         "color": QC_COLOR,
         "outline_color": "#ffffff",
-        "outline_width": "0.4",
+        "outline_width": "0.28",
         "outline_width_unit": "MM",
-        "size": "3.4",
+        "size": "2.2",
         "size_unit": "MM",
     })
+    circle = sym.symbolLayer(0)
+    if circle is not None:
+        circle.setDataDefinedProperty(
+            PROP_SIZE,
+            QgsProperty.fromExpression(
+                "CASE WHEN @map_scale > 80000 THEN 1.4 WHEN @map_scale > 40000 THEN 1.8 "
+                "WHEN @map_scale > 15000 THEN 2.3 ELSE 2.9 END"
+            ),
+        )
     cross = QgsSimpleMarkerSymbolLayer.create({
         "name": "cross",
         "color": "#ffffff",
         "outline_color": "#ffffff",
-        "outline_width": "0.3",
+        "outline_width": "0.24",
         "outline_width_unit": "MM",
-        "size": "2.0",
+        "size": "1.2",
         "size_unit": "MM",
     })
+    cross.setDataDefinedProperty(
+        PROP_SIZE,
+        QgsProperty.fromExpression(
+            "CASE WHEN @map_scale > 80000 THEN 0.7 WHEN @map_scale > 40000 THEN 0.95 "
+            "WHEN @map_scale > 15000 THEN 1.3 ELSE 1.7 END"
+        ),
+    )
     sym.appendSymbolLayer(cross)
     return sym
 
@@ -230,9 +344,9 @@ def _other_point_symbol():
         "name": "circle",
         "color": "#94a3b8",
         "outline_color": "#ffffff",
-        "outline_width": "0.3",
+        "outline_width": "0.25",
         "outline_width_unit": "MM",
-        "size": "2.4",
+        "size": "2.0",
         "size_unit": "MM",
     })
 
@@ -245,7 +359,7 @@ def _rule(symbol, label, expression=None, is_else=False):
 
 
 def style_points_layer(layer):
-    """Rule-based GCP / shared GCP / QC symbology matching the Web UI and controller KML."""
+    """Rule-based GCP / shared GCP / QC symbology with scale-gated labels."""
     if not isinstance(layer, QgsVectorLayer):
         return
     names = _field_names(layer)
@@ -263,7 +377,17 @@ def style_points_layer(layer):
     root.appendChild(_rule(_qc_symbol(), "QC check point", "\"type\" = 'QC'"))
     root.appendChild(_rule(_other_point_symbol(), "Other", is_else=True))
     layer.setRenderer(QgsRuleBasedRenderer(root))
-    _apply_labels(layer, "name", color_hex=INK, size_pt=8.0, is_point=True)
+    _apply_labels(
+        layer,
+        "name",
+        color_hex="#334155",
+        size_pt=7.2,
+        is_point=True,
+        priority=3,
+        max_scale=20000,
+        dist_mm=1.0,
+        buf_mm=0.65,
+    )
 
 
 def style_bases_layer(layer):
@@ -274,13 +398,33 @@ def style_bases_layer(layer):
         "name": "square",
         "color": BASE_COLOR,
         "outline_color": "#1f2937",
-        "outline_width": "0.45",
+        "outline_width": "0.35",
         "outline_width_unit": "MM",
-        "size": "4.0",
+        "size": "3.2",
         "size_unit": "MM",
     })
+    sq = sym.symbolLayer(0)
+    if sq is not None:
+        sq.setDataDefinedProperty(
+            PROP_SIZE,
+            QgsProperty.fromExpression(
+                "CASE WHEN @map_scale > 80000 THEN 2.4 WHEN @map_scale > 40000 THEN 2.8 "
+                "WHEN @map_scale > 15000 THEN 3.3 ELSE 4.0 END"
+            ),
+        )
     layer.setRenderer(QgsSingleSymbolRenderer(sym))
-    _apply_labels(layer, "name", color_hex="#111827", size_pt=8.5, is_point=True)
+    _apply_labels(
+        layer,
+        "name",
+        color_hex="#111827",
+        size_pt=7.8,
+        is_point=True,
+        priority=7,
+        max_scale=150000,
+        dist_mm=1.4,
+        buf_mm=0.75,
+        bold=True,
+    )
 
 
 # ----------------------------------------------------------------------------
@@ -292,13 +436,107 @@ def style_lines_layer(layer):
         return
     sym = QgsLineSymbol.createSimple({
         "line_color": "#7c3aed",
-        "line_width": "0.3",
+        "line_width": "0.24",
         "line_width_unit": "MM",
         "line_style": "dash",
     })
+    ln = sym.symbolLayer(0)
+    if ln is not None:
+        ln.setDataDefinedProperty(
+            PROP_STROKE_WIDTH,
+            QgsProperty.fromExpression("CASE WHEN @map_scale > 60000 THEN 0.18 ELSE 0.26 END"),
+        )
     layer.setRenderer(QgsSingleSymbolRenderer(sym))
     layer.setLabelsEnabled(False)
-    layer.setOpacity(0.65)
+    layer.setOpacity(0.45)
+
+
+def style_footprints_layer(layer):
+    """Lightweight outline-only camera footprint polygons for fast rendering."""
+    if not isinstance(layer, QgsVectorLayer):
+        return
+    sym = QgsFillSymbol.createSimple({
+        "color": "0,0,0,0",
+        "outline_color": "#2563eb",
+        "outline_width": "0.18",
+        "outline_width_unit": "MM",
+    })
+    layer.setRenderer(QgsSingleSymbolRenderer(sym))
+    layer.setLabelsEnabled(False)
+    layer.setOpacity(0.55)
+
+
+def style_centers_layer(layer):
+    """Crisp violet circles for camera projection centres."""
+    if not isinstance(layer, QgsVectorLayer):
+        return
+    sym = QgsMarkerSymbol.createSimple({
+        "name": "circle",
+        "color": "#8b5cf6",
+        "outline_color": "#ffffff",
+        "outline_width": "0.25",
+        "outline_width_unit": "MM",
+        "size": "1.8",
+        "size_unit": "MM",
+    })
+    dot = sym.symbolLayer(0)
+    if dot is not None:
+        dot.setDataDefinedProperty(
+            PROP_SIZE,
+            QgsProperty.fromExpression(
+                "CASE WHEN @map_scale > 25000 THEN 1.1 WHEN @map_scale > 10000 THEN 1.6 ELSE 2.2 END"
+            ),
+        )
+    layer.setRenderer(QgsSingleSymbolRenderer(sym))
+    layer.setLabelsEnabled(False)
+
+
+def style_overlap_raster(raster_layer):
+    """Colorize overlap count GeoTIFF: 1-2 red, 3-4 amber, 5-8 green, 9+ teal."""
+    if not isinstance(raster_layer, QgsRasterLayer) or not raster_layer.isValid():
+        return
+    shader = QgsRasterShader()
+    ramp = QgsColorRampShader()
+    ramp_type = getattr(QgsColorRampShader, "Type", QgsColorRampShader).Interpolated
+    ramp.setColorRampType(ramp_type)
+    items = [
+        QgsColorRampShader.ColorRampItem(1.0, QColor("#dc2626"), "1 image (gap)"),
+        QgsColorRampShader.ColorRampItem(2.0, QColor("#f97316"), "2 images (low)"),
+        QgsColorRampShader.ColorRampItem(3.0, QColor("#f59e0b"), "3 images"),
+        QgsColorRampShader.ColorRampItem(5.0, QColor("#22c55e"), "5 images (good)"),
+        QgsColorRampShader.ColorRampItem(9.0, QColor("#0d9488"), "9+ images (high)"),
+    ]
+    ramp.setColorRampItemList(items)
+    shader.setRasterShaderFunction(ramp)
+    renderer = QgsSingleBandPseudoColorRenderer(raster_layer.dataProvider(), 1, shader)
+    raster_layer.setRenderer(renderer)
+    raster_layer.setOpacity(0.72)
+    raster_layer.triggerRepaint()
+
+
+def style_gsd_raster(raster_layer, gsd_min=0.5, gsd_max=5.0):
+    """Colorize actual GSD (cm/px) GeoTIFF from crisp blue/green to coarse red."""
+    if not isinstance(raster_layer, QgsRasterLayer) or not raster_layer.isValid():
+        return
+    lo = float(gsd_min)
+    hi = float(gsd_max) if float(gsd_max) > lo + 1e-4 else lo + 1.0
+    mid1 = lo + 0.33 * (hi - lo)
+    mid2 = lo + 0.67 * (hi - lo)
+    shader = QgsRasterShader()
+    ramp = QgsColorRampShader()
+    ramp_type = getattr(QgsColorRampShader, "Type", QgsColorRampShader).Interpolated
+    ramp.setColorRampType(ramp_type)
+    ramp.setColorRampItemList([
+        QgsColorRampShader.ColorRampItem(lo, QColor("#2563eb"), f"{lo:.2f} cm/px"),
+        QgsColorRampShader.ColorRampItem(mid1, QColor("#22c55e"), f"{mid1:.2f} cm/px"),
+        QgsColorRampShader.ColorRampItem(mid2, QColor("#f59e0b"), f"{mid2:.2f} cm/px"),
+        QgsColorRampShader.ColorRampItem(hi, QColor("#dc2626"), f"{hi:.2f} cm/px"),
+    ])
+    shader.setRasterShaderFunction(ramp)
+    renderer = QgsSingleBandPseudoColorRenderer(raster_layer.dataProvider(), 1, shader)
+    raster_layer.setRenderer(renderer)
+    raster_layer.setOpacity(0.72)
+    raster_layer.triggerRepaint()
 
 
 STYLE_BY_ROLE = {
@@ -308,6 +546,8 @@ STYLE_BY_ROLE = {
     "bases": style_bases_layer,
     "coverage": style_coverage_layer,
     "lines": style_lines_layer,
+    "footprints": style_footprints_layer,
+    "centers": style_centers_layer,
 }
 _STYLE_BY_ROLE = STYLE_BY_ROLE  # backwards-compatible alias
 
@@ -323,6 +563,8 @@ def detect_role(layer):
             return "cores" if "core" in layer.name().lower() else "blocks"
         if "range_m" in names:
             return "coverage"
+        if "gsd_cm" in names and "agl_m" in names:
+            return "footprints"
         return None
     if gtype == GEOM_LINE:
         return "lines" if {"segment", "pass_no"} <= names else None
@@ -330,6 +572,8 @@ def detect_role(layer):
         return "points"
     if "range_m" in names and "radius_m" in names:
         return "bases"
+    if "gsd_cm" in names and "agl_m" in names:
+        return "centers"
     return None
 
 

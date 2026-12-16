@@ -502,5 +502,114 @@ class TestServerReading(unittest.TestCase):
         self.assertTrue(res["errors"])
 
 
+class TestRegionalCrsWpmlAndOverlap(unittest.TestCase):
+    def test_ongd17_regional_crs_and_recommendations(self):
+        c9296 = crs.export_crs("ongd17-utm40", 58.5, 23.6)
+        self.assertEqual(c9296.code, "EPSG:9296")
+        e, n = c9296.from_wgs84(58.5, 23.6)
+        lon, lat = c9296.to_wgs84(e, n)
+        self.assertAlmostEqual(lon, 58.5, places=7)
+        self.assertAlmostEqual(lat, 23.6, places=7)
+
+        self.assertEqual(crs.from_text("EPSG:9295").code, "EPSG:9295")
+        self.assertEqual(crs.from_text("EPSG:7375").code, "EPSG:7375")
+        self.assertEqual(crs.export_crs("etrs89-utm32").code, "EPSG:25832")
+        self.assertEqual(crs.export_crs("nad83-utm13").code, "EPSG:26913")
+        self.assertEqual(crs.export_crs("gda2020-mga56").code, "EPSG:7856")
+
+        rec_east = crs.recommend_crs(58.5, 23.6)
+        self.assertEqual([x["code"] for x in rec_east["top"]], ["EPSG:3440", "EPSG:9296", "EPSG:32640"])
+        rec_west = crs.recommend_crs(53.5, 17.0)
+        self.assertEqual([x["code"] for x in rec_west["top"]], ["EPSG:3439", "EPSG:9295", "EPSG:32639"])
+        self.assertEqual(crs.recommend_crs(11.5, 48.1)["top"][0]["code"], "EPSG:25832")
+        self.assertEqual(crs.recommend_crs(-105.0, 39.7)["top"][0]["code"], "EPSG:26913")
+        self.assertEqual(crs.recommend_crs(151.2, -33.9)["top"][0]["code"], "EPSG:7856")
+        self.assertEqual(crs.recommend_crs(139.7, 35.7)["top"][0]["code"], "EPSG:32654")
+
+    def test_wpml_kmz_generation_and_export(self):
+        from flightplanner import wpml
+        seg = {
+            "id": 0,
+            "name": "Block-01",
+            "kind": "area",
+            "fly": [[[57.0, 22.0], [57.005, 22.0], [57.005, 22.005], [57.0, 22.005]]],
+            "core": [[[57.0, 22.0], [57.005, 22.0], [57.005, 22.005], [57.0, 22.005]]],
+            "area": 250000.0,
+            "flyArea": 250000.0,
+            "dims": [500.0, 500.0],
+            "gcp": 3,
+            "qc": 1,
+        }
+        params = {"camera": "m3e", "alt": 100.0, "front": 80.0, "side": 70.0, "speed": 12.0}
+        kmz_bytes = wpml.segment_wpml_kmz("Block-01", seg, params, {"aircraft": "m3e", "gimbalPitch": -90.0})
+        with zipfile.ZipFile(io.BytesIO(kmz_bytes), "r") as zf:
+            self.assertEqual(sorted(zf.namelist()), ["wpmz/template.kml", "wpmz/waylines.wpml"])
+            tpl = ET.fromstring(zf.read("wpmz/template.kml"))
+            wpl = ET.fromstring(zf.read("wpmz/waylines.wpml"))
+            ns = {"w": "http://www.dji.com/wpmz/1.0.2"}
+            self.assertEqual(tpl.find(".//w:droneEnumValue", ns).text, "77")
+            self.assertEqual(tpl.find(".//w:payloadEnumValue", ns).text, "66")
+            triggers = [el.text for el in wpl.findall(".//w:actionTriggerType", ns)]
+            self.assertIn("reachPoint", triggers)
+            self.assertIn("multipleDistance", triggers)
+
+        tmp = tempfile.mkdtemp(prefix="fp-wpml-")
+        try:
+            res = writers.export({
+                "folder": tmp,
+                "name": "WPMLTest",
+                "crs": "ongd17-utm40",
+                "outputs": {"wpmlKmz": True, "segments": True, "pointsCsv": False, "pointsKml": False, "summary": False, "settings": False},
+                "params": params,
+                "segments": [seg],
+                "points": [],
+            }, overwrite=True)
+            self.assertTrue(any(f.endswith(".kmz") and wpml.WPML_FOLDER in f for f in res["written"]))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_overlap_preflight_eo_and_geotiff(self):
+        from flightplanner import overlap, wpml
+        seg = {
+            "id": 0,
+            "name": "Block-01",
+            "kind": "area",
+            "fly": [[[57.0, 22.0], [57.004, 22.0], [57.004, 22.004], [57.0, 22.004]]],
+        }
+        params = {"camera": "p1_35", "alt": 100.0, "front": 80.0, "side": 70.0, "speed": 15.0}
+        cam = wpml.camera_of(params)
+        stations = overlap.generate_preflight_stations([seg], params)
+        self.assertGreater(len(stations), 10)
+
+        # Sloped DEM sampler: elevation increases eastward -> GSD gets finer eastward
+        ov = overlap.compute_overlap_grid(
+            stations, cam, cell_m=20.0, dem_sampler=lambda lon, lat: (lon - 57.0) * 5000.0
+        )
+        self.assertGreater(ov["stats"]["mean_overlap"], 2.0)
+        self.assertGreater(ov["stats"]["gsd_max_cm"], ov["stats"]["gsd_min_cm"])
+
+        ov_fast = overlap.compute_overlap_grid(stations, cam, compute_rasters=False)
+        self.assertEqual(ov_fast["overlap_grid"], [])
+        self.assertEqual(ov_fast["gsd_grid"], [])
+        self.assertEqual(ov_fast["stats"]["stations"], len(stations))
+        self.assertGreater(ov_fast["stats"]["gsd_mean_cm"], 0.5)
+
+        eo_csv = "Image,Lat,Lon,Alt,Yaw,Pitch,Roll\nIMG_01,22.001,57.001,100,0,-90,0\nIMG_02,22.002,57.001,100,0,-90,0\n"
+        parsed = overlap.parse_eo_csv(eo_csv)
+        self.assertEqual(len(parsed["stations"]), 2)
+        self.assertAlmostEqual(parsed["stations"][0]["pitch_deg"], 0.0, places=4)
+
+        tmp = tempfile.mkdtemp(prefix="fp-tif-")
+        try:
+            tif_ov = os.path.join(tmp, "ov.tif")
+            tif_gsd = os.path.join(tmp, "gsd.tif")
+            overlap.write_geotiff_uint16(tif_ov, ov["overlap_grid"], ov["width"], ov["height"], ov["origin_e"], ov["origin_n"], ov["cell_m"], ov["epsg"])
+            overlap.write_geotiff_float32(tif_gsd, ov["gsd_grid"], ov["width"], ov["height"], ov["origin_e"], ov["origin_n"], ov["cell_m"], ov["epsg"])
+            self.assertEqual(Path(tif_ov).read_bytes()[:4], b"II*\x00")
+            self.assertEqual(Path(tif_gsd).read_bytes()[:4], b"II*\x00")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

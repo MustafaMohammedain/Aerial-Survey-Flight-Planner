@@ -55,9 +55,11 @@
   const symOf = p => SYM[p.kind] || '';
   const LAYERS = [
     ['aoi', 'Area of interest'], ['segs', 'Flight polygons (with overlap)'], ['cores', 'Segment cuts (without overlap)'], ['zones', 'Orientation zones'],
-    ['lines', 'Flight lines of the selected segment'], ['gcp', 'GCPs'], ['qc', 'QC points'], ['bases', 'Base stations'], ['ranges', 'Base station ranges'], ['labels', 'Labels'],
+    ['lines', 'Flight lines of the selected segment'], ['footprints', 'Camera footprints'], ['centers', 'Projection centres'], ['overlap', 'Overlap heatmap'],
+    ['gcp', 'GCPs'], ['qc', 'QC points'], ['bases', 'Base stations'], ['ranges', 'Base station ranges'], ['labels', 'Labels'],
   ];
   const OUTPUTS = [
+    ['wpmlKmz', 'DJI WPML Waypoint Missions (.kmz)', 'executable flight lines & shutter triggers for DJI Pilot 2 / FlightHub 2'],
     ['segments', 'Segment KMLs for DJI Pilot 2', 'one polygon per file, in the StandardKML layout'],
     ['pointsCsv', 'Control points CSV', 'GCP, QC and base: latitude / longitude and easting / northing'],
     ['pointsKml', 'Control points KML', 'to stake out or load on a controller; both coordinate systems in each point'],
@@ -66,15 +68,17 @@
     ['settings', 'Plan settings (optional)', 'the parameters, to repeat the plan'],
   ];
   // easting / northing systems; latitude / longitude (WGS 84) is always shown and written next to them
-  const CRS_OPTIONS = [['psd93-utm40', 'PSD93 / UTM 40N'], ['psd93-utm39', 'PSD93 / UTM 39N'], ['wgs84-utm', 'WGS 84 / UTM']];
-  const gridKey = k => CRS_OPTIONS.some(o => o[0] === k) ? k : 'psd93-utm40';
+  const gridKey = k => {
+    try { if (k && E.outputCrs(k)) return k; } catch (e) { /* fallback */ }
+    return 'psd93-utm40';
+  };
   const SETTINGS_SCHEMA = 2;
   const DEF_UI = {
     theme: 'dark', basemap: 'imagery', tab: 'segments', ptCrs: 'psd93-utm40', ptFilter: 'all', segFilter: 'all', fold: {}, adv: {}, legend: false,
-    layers: { aoi: true, segs: true, cores: false, zones: true, lines: true, gcp: true, qc: true, bases: true, ranges: false, labels: true },
+    layers: { aoi: true, segs: true, cores: false, zones: true, lines: true, footprints: false, centers: false, overlap: false, gcp: true, qc: true, bases: true, ranges: false, labels: true },
   };
   const DEF_EXPORT = {
-    outputs: { segments: true, pointsCsv: true, pointsKml: true, summary: false, geojson: false, settings: false },
+    outputs: { wpmlKmz: true, segments: true, pointsCsv: true, pointsKml: true, summary: false, geojson: false, settings: false },
     csvLayout: 'full', crs: 'psd93-utm40',
   };
 
@@ -85,7 +89,7 @@
     edited: new Set(),                  // ids of segments with points edited by hand
     undo: [], redo: [],
     segSearch: '', ptSearch: '', segSort: { key: 'id', dir: 1 }, ptSort: { key: 'order', dir: 1 },
-    measure: [], measureCur: null, droppedFiles: null,
+    measure: [], measureCur: null, droppedFiles: null, eoStations: null, ovCache: null,
     ui: structuredClone(DEF_UI), export: structuredClone(DEF_EXPORT), folder: '', name: '', folderSet: false, sample: '',
   };
   const fileKey = () => S.sources.map(s => s.path || s.name).join('|');
@@ -315,7 +319,7 @@
   function changed(k) {
     refreshParamState();
     saveSettings();
-    if (['alt', 'front', 'side', 'camera', 'sw', 'sh', 'focal', 'px', 'interval', 'corridorWidth', '*'].includes(k)) S.lines = null;
+    if (['alt', 'front', 'side', 'camera', 'sw', 'sh', 'focal', 'px', 'interval', 'corridorWidth', '*'].includes(k)) { S.lines = null; S.ovCache = null; }
     schedule(k === '*' ? 0 : 160);
   }
 
@@ -565,6 +569,11 @@
       const unused = (P.unusedPins || []).join(',');
       if (unused && unused !== S.lastUnused) for (const w of P.warnings.filter(w => /left out/.test(w))) toast(w, 'err');
       S.lastUnused = unused;
+    }
+    S.ovCache = null;
+    if (P && P.segments && P.segments.length) {
+      const mid = llMid();
+      populateCrsSelects(mid[0], mid[1]);
     }
     renderStats();
     renderSegTable();
@@ -1036,7 +1045,7 @@
   function buildExport() {
     $('exOutputs').append(...OUTPUTS.map(([k, t, d]) => h('label', null, h('input', { type: 'checkbox', name: k }), h('span', null, t, h('small', null, d)))));
     $('exOutputs').addEventListener('change', e => { S.export.outputs[e.target.name] = e.target.checked; updateExportInfo(); saveSettings(); });
-    for (const sel of ['exCrs', 'ptCrs']) $(sel).append(...CRS_OPTIONS.map(([v, t]) => h('option', { value: v }, t)));
+    populateCrsSelects(57, 22);
     $('exCrs').addEventListener('change', () => { S.export.crs = $('exCrs').value; saveSettings(); });
     $('exLayout').addEventListener('change', () => { S.export.csvLayout = $('exLayout').value; saveSettings(); });
     $('exFolder').addEventListener('input', () => { S.folder = $('exFolder').value.trim(); S.folderSet = true; saveSettings(); });
@@ -1055,8 +1064,11 @@
     const cnt = new Map();
     for (const z of P.zones) { const k = z.fid + '/' + z.part; cnt.set(k, (cnt.get(k) || 0) + 1); }
     for (const [k, n] of cnt) if (n > 1) multi.add(k);
+    const cam = (P.params && P.params.camera) || S.params.camera || 'p1_35';
+    const wpmlAircraft = cam.startsWith('p1_') ? 'm350_p1' : (cam === 'm4e' ? 'm4e' : 'm3e');
     return {
       folder: S.folder, name: S.name || 'Flight plan', outputs: S.export.outputs, csvLayout: S.export.csvLayout, crs: gridKey(S.export.crs),
+      wpml: { aircraft: wpmlAircraft, gimbalPitch: -90, finishAction: 'goHome' },
       segments: P.segments.map(s => ({ id: s.id, name: s.name, fly: s.fly, core: s.core, area: s.area, flyArea: s.flyArea, dims: s.dims, cutAz: s.cutAz,
         est: s.est, gcp: s.gcp, qc: s.qc, baseName: s.station || '', flags: s.flags, color: s.color.slice(1) })),
       points: P.points.map(p => ({ name: p.name, kind: p.kind, lon: p.lon, lat: p.lat, segs: p.segs, pinned: !!p.pinned }))
@@ -1393,6 +1405,68 @@
         S.lines.forEach((l, i) => { linePath(l); if (i + 1 < S.lines.length) { const n = S.lines[i + 1]; linePath([l[l.length - 1], n[0]]); } });
         ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.stroke();
         if (S.lines.length) { const [x, y] = toPx(S.lines[0][0]); ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fillStyle = '#4fb39a'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+      }
+    }
+    // overlap heatmap, camera footprints & projection centres (precomputed Mercator + viewport culled)
+    if (L.overlap || L.footprints || L.centers) {
+      const ov = ensureFootprints();
+      if (ov) {
+        if (L.overlap) {
+          const grid = ensureOverlapGrid();
+          if (grid && ov.heatmapCanvas) {
+            const [x0, y0] = toPx(merc(grid.lon0, grid.lat1)), [x1, y1] = toPx(merc(grid.lon1, grid.lat0));
+            const prevSmooth = ctx.imageSmoothingEnabled;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(ov.heatmapCanvas, x0, y0, x1 - x0, y1 - y0);
+            ctx.imageSmoothingEnabled = prevSmooth;
+          }
+        }
+        const [vx0, vy0] = fromPx(-20, -20), [vx1, vy1] = fromPx(V.w + 20, V.h + 20);
+        if (L.footprints && ov.footprints.length) {
+          const vis = [];
+          for (const fp of ov.footprints) {
+            const b = fp.bb;
+            if (b[2] >= vx0 && b[0] <= vx1 && b[3] >= vy0 && b[1] <= vy1) vis.push(fp);
+          }
+          if (vis.length) {
+            const stride = vis.length > 2000 ? Math.ceil(vis.length / 2000) : 1;
+            ctx.beginPath();
+            for (let i = 0; i < vis.length; i += stride) {
+              const r = vis[i].mRing;
+              const p0 = toPx(r[0]); ctx.moveTo(p0[0], p0[1]);
+              for (let j = 1; j < r.length; j++) { const pj = toPx(r[j]); ctx.lineTo(pj[0], pj[1]); }
+              ctx.closePath();
+            }
+            if (vis.length <= 250) { ctx.fillStyle = 'rgba(59,130,246,0.08)'; ctx.fill(); }
+            ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(59,130,246,0.65)'; ctx.stroke();
+          }
+        }
+        if (L.centers && ov.footprints.length) {
+          const visC = [];
+          for (const fp of ov.footprints) {
+            const c = fp.mCenter;
+            if (c[0] >= vx0 && c[0] <= vx1 && c[1] >= vy0 && c[1] <= vy1) visC.push(c);
+          }
+          if (visC.length) {
+            const stride = visC.length > 6000 ? Math.ceil(visC.length / 6000) : 1;
+            if (visC.length > 1200) {
+              ctx.fillStyle = '#8b5cf6';
+              for (let i = 0; i < visC.length; i += stride) {
+                const [px, py] = toPx(visC[i]);
+                ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+              }
+            } else {
+              ctx.beginPath();
+              for (let i = 0; i < visC.length; i += stride) {
+                const [px, py] = toPx(visC[i]);
+                ctx.moveTo(px + 2.6, py);
+                ctx.arc(px, py, 2.6, 0, 7);
+              }
+              ctx.fillStyle = '#8b5cf6'; ctx.fill();
+              ctx.lineWidth = 1; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+            }
+          }
+        }
       }
     }
     // base ranges
@@ -1943,6 +2017,120 @@
   // an open menu closes on a click elsewhere
   document.addEventListener('pointerdown', e => { for (const d of document.querySelectorAll('details.more[open]')) if (!d.contains(e.target)) d.open = false; });
 
+  function populateCrsSelects(lon, lat) {
+    const rec = E.recommendCrs(lon, lat);
+    for (const selId of ['exCrs', 'ptCrs']) {
+      const el = $(selId);
+      const prev = selId === 'exCrs' ? S.export.crs : S.ui.ptCrs;
+      el.innerHTML = '';
+      const gTop = h('optgroup', { label: `Recommended — ${rec.region}` },
+        ...rec.top.map(c => h('option', { value: c.key }, `★ ${c.label}`)));
+      const gOth = h('optgroup', { label: 'Other grids' },
+        ...rec.others.map(c => h('option', { value: c.key }, c.label)));
+      el.append(gTop, gOth);
+      const allKeys = rec.top.concat(rec.others).map(c => c.key);
+      const chosen = allKeys.includes(prev) ? prev : rec.top[0].key;
+      el.value = chosen;
+      if (selId === 'exCrs') S.export.crs = chosen;
+      else S.ui.ptCrs = chosen;
+    }
+  }
+
+  function ensureFootprints() {
+    if (S.ovCache && S.ovCache.footprints) return S.ovCache;
+    const fp = E.flightParams({ ...E.DEFAULTS, ...S.params });
+    let footprints = [];
+    if (S.eoStations && S.eoStations.length) {
+      const fr = E.localFrame(S.eoStations[0].lon, S.eoStations[0].lat);
+      footprints = S.eoStations.map(st => E.stationFootprint(st, fp.cam, 0, fr));
+    } else if (S.plan && S.plan.segments && S.plan.segments.length) {
+      footprints = E.cameraFootprints(S.plan, S.params);
+    }
+    if (!footprints.length) return null;
+    for (const item of footprints) {
+      const mRing = item.ring.map(p => merc(p[0], p[1]));
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [mx, my] of mRing) {
+        if (mx < x0) x0 = mx; if (mx > x1) x1 = mx;
+        if (my < y0) y0 = my; if (my > y1) y1 = my;
+      }
+      item.mRing = mRing;
+      item.mCenter = merc(item.lon, item.lat);
+      item.bb = [x0, y0, x1, y1];
+    }
+    S.ovCache = { footprints, grid: null, heatmapCanvas: null };
+    if ($('ovReadout') && !$('ovReadout').textContent) {
+      $('ovReadout').textContent = `${S.eoStations ? 'EO' : 'Simulated'}: ${footprints.length} camera stations`;
+    }
+    return S.ovCache;
+  }
+
+  function ensureOverlapGrid() {
+    const ov = ensureFootprints();
+    if (!ov) return null;
+    if (ov.grid) return ov.grid;
+    const grid = E.overlapGrid(ov.footprints, 0);
+    ov.grid = grid;
+    if (grid) {
+      const off = document.createElement('canvas');
+      off.width = grid.width; off.height = grid.height;
+      const octx = off.getContext('2d');
+      const img = octx.createImageData(grid.width, grid.height);
+      for (let i = 0; i < grid.counts.length; i++) {
+        const c = grid.counts[i];
+        if (!c) continue;
+        const p = i * 4;
+        let col;
+        if (c <= 2) col = [220, 38, 38, 130];
+        else if (c <= 4) col = [245, 158, 11, 130];
+        else if (c <= 8) col = [34, 197, 94, 130];
+        else col = [13, 148, 136, 130];
+        img.data[p] = col[0]; img.data[p + 1] = col[1]; img.data[p + 2] = col[2]; img.data[p + 3] = col[3];
+      }
+      octx.putImageData(img, 0, 0);
+      ov.heatmapCanvas = off;
+      if (grid.stats && $('ovReadout')) {
+        const st = grid.stats;
+        $('ovReadout').textContent = `${S.eoStations ? 'EO' : 'Simulated'}: ${st.stations} imgs · mean ${fmt(st.meanOverlap, 1)}× · ≥5: ${fmt(st.pctGe5, 0)}% · GSD ${fmt(st.gsdMean, 2)} cm`;
+      }
+    }
+    return grid;
+  }
+
+  $('eoLoadBtn').addEventListener('click', () => $('eoFileInp').click());
+  $('eoFileInp').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const mid = llMid();
+      const crsObj = E.outputCrs(gridKey(S.ui.ptCrs), mid[0], mid[1]);
+      const parsed = E.parseEoCsv(text, crsObj, S.params.alt, 0);
+      if (!parsed.stations.length) { toast(parsed.warnings[0] || 'No EO stations parsed.', 'err'); return; }
+      S.eoStations = parsed.stations;
+      S.ovCache = null;
+      S.ui.layers.overlap = true;
+      S.ui.layers.centers = true;
+      S.ui.layers.footprints = parsed.stations.length <= 1500;
+      $('eoClearBtn').hidden = false;
+      $('layerList').querySelectorAll('input').forEach((cb, idx) => {
+        const k = LAYERS[idx] && LAYERS[idx][0];
+        if (k === 'overlap' || k === 'centers') cb.checked = true;
+        else if (k === 'footprints') cb.checked = S.ui.layers.footprints;
+      });
+      ensureOverlapGrid();
+      renderLegend();
+      requestDraw();
+      toast(`Loaded ${parsed.stations.length} EO camera stations.`, 'ok');
+    } catch (err) { toast(err.message, 'err'); }
+  });
+  $('eoClearBtn').addEventListener('click', () => {
+    S.eoStations = null; S.ovCache = null; $('eoClearBtn').hidden = true;
+    $('ovReadout').textContent = '';
+    requestDraw();
+  });
+
   function buildLayers() {
     const box = $('layerList');
     box.append(h('div', { class: 'cap' }, 'Show'));
@@ -1966,6 +2154,9 @@
     if (L.segs) parts.push(row(`<i class="sw" style="background:${alpha(PALETTE[0], .2)};border:1.5px solid ${PALETTE[0]}"></i>`, 'Flight polygon'));
     if (L.cores) parts.push(row('<i class="dash" style="border-color:var(--text)"></i>', 'Cut (without overlap)'));
     if (L.zones && G && G.zones.length) parts.push(row(`<i class="dash" style="border-color:${COL.zone}"></i>`, 'Zone boundary'));
+    if (L.footprints) parts.push(row('<i class="sw" style="background:rgba(59,130,246,.12);border:1.5px solid #3b82f6"></i>', 'Camera footprint'));
+    if (L.centers) parts.push(row('<i class="dot" style="background:#8b5cf6"></i>', 'Projection centre'));
+    if (L.overlap) parts.push(row('<i class="sw" style="background:rgba(34,197,94,.45);border:1.5px solid #22c55e"></i>', 'Overlap heatmap'));
     if (L.gcp) parts.push(row(SYM.gcp, 'GCP'));
     if (L.qc) parts.push(row(SYM.qc, 'QC (check) point'));
     if (L.bases && P.bases.length) parts.push(row(SYM.base, 'D-RTK base station'));

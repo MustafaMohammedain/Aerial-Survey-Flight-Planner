@@ -77,6 +77,8 @@ CORE_SOURCES: dict[str, Path] = {
     "fpcore/crs.py": APP_CORE_SRC / "crs.py",
     "fpcore/readers.py": APP_CORE_SRC / "readers.py",
     "fpcore/writers.py": APP_CORE_SRC / "writers.py",
+    "fpcore/wpml.py": APP_CORE_SRC / "wpml.py",
+    "fpcore/overlap.py": APP_CORE_SRC / "overlap.py",
 }
 
 

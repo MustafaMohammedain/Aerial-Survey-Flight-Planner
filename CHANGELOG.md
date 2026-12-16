@@ -1,5 +1,24 @@
 # Changelog — Flight Planner
 
+## v1.1.0 — Desktop App, QGIS Plugin v0.3.0, RustGIS Plugin v1.1.0 (2026-12-16)
+
+### QGIS Plugin v0.3.0 (Native Dockable/Pinnable Workspace, Web UI Removed)
+- **Removed Chromium Web UI & old narrow dock:** Deleted `ui/web_dialog.py`, `ui/dock_widget.py`, and `qgis_plugin/aerial_survey_flight_planner/web/` (reducing the plugin ZIP from WebEngine-coupled assets to a lightweight `~177 KB` pure-Python/PyQt package).
+- **New `FlightPlannerDialog` (`ui/dialog.py`):** Spacious Raster-Shifter-style split-pane window (`QSplitter` with Setup on the left and `Segments`, `Points`, `Overlap & EO Check`, and `Export / WPML` tabs on the right), with **Dock / Float** side-panel docking, **Pin on top**, `Basic` / `Advanced` Setup tabs (with modified badge & reset), direct disk AOI file browser (`…` supporting GPKG, SHP, GeoJSON, KML/KMZ, GPX, FGB, TAB), and Output Grid CRS placed exclusively on Export and Points tables.
+- **Scale-adaptive QGIS symbology & labels (`ui/styling.py`):** Proportional `@map_scale` marker sizes, airier block fills, prioritized 2-tier block labels, and scale-gated GCP/QC labels (`<= 1:20,000`) so overview maps stay clean and readable.
+- **Processing Toolbox updates (`processing/algorithm.py`):** Simplified primary parameters to the 7 essential fields (moving secondary options under `Advanced`), added `ONGD17 / UTM zone 40N (EPSG:9296)` and `ONGD17 / UTM zone 39N (EPSG:9295)` to `GRID_CRS`, and added `EXPORT_WPML` (default `True` when `EXPORT_FOLDER` is set).
+
+### Location-Aware Top-3 Regional Output CRS (`crs.py`, `engine.js`, `app.js`, `dialog.py`, `rustgis_plugin`)
+- Added `GRS80`, **ONGD17** (`EPSG:9296` / `9295` / `9297`), **ONGD14** read/export (`EPSG:7375` / `7374`), **ETRS89 UTM** (`25828–25838`), **NAD83 UTM** (`26901–26923`), and **GDA2020 MGA** (`7849–7856`).
+- Added offline centroid-based `recommend_crs()` / `recommendCrs()` surfacing the top 3 regional grids on Export & Points selectors (e.g., Oman: **PSD93 UTM**, **ONGD17 UTM**, **WGS 84 UTM**).
+
+### Native DJI WPML `.kmz` Waypoint Mission Export (`wpml.py`, `writers.py`)
+- Added pure-Python WPML v1.0.2 `.kmz` archive generation (`wpmz/template.kml` + `wpmz/waylines.wpml`) with `gimbalRotate` pitch control, `finishAction`, and per-pass `multipleDistance` `takePhoto` action groups for **Matrice 350 RTK + P1**, **Matrice 300 RTK + P1**, **Mavic 3 Enterprise**, and **Matrice 4E**.
+
+### Actual Overlap Heatmap, GSD Raster, Camera Footprints & Projection Centres (`overlap.py`, `engine.js`, `app.js`, `dialog.py`)
+- **Pre-flight & Post-flight EO Check:** Pure-Python 3D ray-to-ground footprint projection, optional QGIS DEM terrain sampling, post-flight EO CSV parser (WGS 84 or projected E/N with automatic DJI `-90°` gimbal pitch normalization), and uncompressed GeoTIFF writers (`UInt16` overlap count and `Float32` actual GSD in `cm/px`).
+- **Performance & Projection Centres:** Added lightweight **Projection centres** layer in both QGIS and the Desktop web canvas, outline-only QGIS footprints with `every N photo(s)` stride and spatial indexing, `compute_rasters=False` fast path, reusable local TM frames, and viewport-culled / adaptive-stride canvas rendering.
+
 ## QGIS plugin v0.2.1 (2026-12-07)
 
 0.2.0 was blocked by the plugins.qgis.org scan; this version addresses everything it reported, with no behaviour change.

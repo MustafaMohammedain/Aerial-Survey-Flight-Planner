@@ -19,8 +19,6 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN_SLUG = "aerial_survey_flight_planner"
 PLUGIN_SRC = os.path.join(ROOT, "qgis_plugin", PLUGIN_SLUG)
-DESKTOP_WEB_SRC = os.path.join(ROOT, "flightplanner", "web")
-PLUGIN_WEB_DST = os.path.join(PLUGIN_SRC, "web")
 DIST_DIR = os.path.join(ROOT, "dist")
 ZIP_PATH = os.path.join(DIST_DIR, f"{PLUGIN_SLUG}.zip")
 
@@ -147,30 +145,7 @@ def validate_plugin(src_dir, strict=False):
     return g["version"], warnings
 
 
-def sync_web_assets(src_web_dir=DESKTOP_WEB_SRC, dst_web_dir=PLUGIN_WEB_DST):
-    """Copy flightplanner/web assets into plugin/web and rewrite /web/ paths for QWebEngine file:// use."""
-    if not os.path.isdir(src_web_dir):
-        return 0
-    if os.path.isdir(dst_web_dir):
-        shutil.rmtree(dst_web_dir)
-    shutil.copytree(src_web_dir, dst_web_dir)
-    count = 0
-    for dirpath, _, filenames in os.walk(dst_web_dir):
-        for fn in filenames:
-            count += 1
-            if fn in ("index.html", "app.css", "app.js", "worker.js"):
-                p = os.path.join(dirpath, fn)
-                with open(p, encoding="utf-8") as f:
-                    txt = f.read()
-                txt = txt.replace("/web/", "./").replace('href="/favicon.svg"', 'href="./icon.svg"')
-                with open(p, "w", encoding="utf-8", newline="\n") as f:
-                    f.write(txt)
-    return count
-
-
-def build_zip(src_dir=PLUGIN_SRC, zip_path=ZIP_PATH, strict=False, sync_web=True):
-    if sync_web and os.path.abspath(src_dir) == os.path.abspath(PLUGIN_SRC):
-        sync_web_assets()
+def build_zip(src_dir=PLUGIN_SRC, zip_path=ZIP_PATH, strict=False):
     version, warnings = validate_plugin(src_dir, strict=strict)
     os.makedirs(os.path.dirname(zip_path), exist_ok=True)
     parent = os.path.dirname(src_dir)

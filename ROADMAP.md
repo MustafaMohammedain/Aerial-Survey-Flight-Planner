@@ -4,13 +4,16 @@ This file tracks the prioritized development plan, pending enhancements, and the
 
 ---
 
-## Next Up (Development Plan)
+## Completed Recently
 
-1. **Shape-Dependent Central GCP (`engine.js`)**
-   - Keep `Anchor GCP in centre` smart and geometry-aware: even when toggled **On**, automatically skip central anchoring on elongated or narrow polygons (e.g., aspect ratio $L / W > 2.5$ or narrow waist where a center GCP crowds perimeter side points, such as thin diamonds) while anchoring compact polygons ($L / W \le 2.5$) where interior anti-doming control strengthens the photogrammetric block.
-2. **Location-Aware Top-3 Regional CRS (`crs.py`, `engine.js`, `app.js`)**
-   - Offline centroid-based bounding-box and datum lookup (zero network/API cost) surfacing the **top 3 local CRSs** for the loaded AOI's region at the top of the CRS selector:
-     - *Example (Oman)*: **WGS 84 / UTM 40N** (`EPSG:32640`), **PSD93 / UTM 40N** (`EPSG:3440`), and **ONGD14 / UTM 40N** (`EPSG:9300`) — plus neighboring Zone 39N where appropriate, and global local WGS 84 UTM + `EPSG:4326` fallback everywhere else.
+1. **Shape-Dependent Central GCP (`engine.js`, `core/engine.py`)** — Done.
+2. **Location-Aware Top-3 Regional CRS (`crs.py`, `engine.js`, `app.js`, `dialog.py`)** — Done (surfacing **PSD93**, **ONGD17 `EPSG:9296`/`9295`**, and **WGS 84 UTM** in Oman, plus ETRS89/NAD83/GDA2020/global UTM on Export & Points).
+3. **Native DJI WPML `.kmz` Waypoint Mission Export (`wpml.py`, `writers.py`)** — Done (`wpmz/template.kml` + `wpmz/waylines.wpml` for Pilot 2 & FlightHub 2).
+4. **Actual Overlap Heatmap & GSD Raster / Camera Footprints (`overlap.py`, `dialog.py`, `app.js`)** — Done (pre-flight simulation with optional DEM + post-flight EO CSV check).
+
+---
+
+## Next Up (Development Plan)
 
 ---
 
@@ -33,19 +36,19 @@ This file tracks the prioritized development plan, pending enhancements, and the
 
 ---
 
-## Deferred Discussion: QGIS Flight-Planner Plugins Gap Analysis
+## Deferred Discussion: Remaining Capabilities from QGIS Flight-Planner Gap Analysis
 
-*For future comparison against plugins on `https://plugins.qgis.org/?q=flight+planner` (`FlyPath`, `GeoFlight Planner`, `GeoLogic Flight Planner`, `Flight Planner – Refactored`, `GeoFly QGIS`, `GeoCad UAV Toolkit`, `Generate KMZ Mission for DJI FlightHub 2`):*
+*Remaining items from `https://plugins.qgis.org/?q=flight+planner` (`FlyPath`, `GeoFlight Planner`, `GeoLogic Flight Planner`, `Flight Planner – Refactored`, `GeoFly QGIS`, `GeoCad UAV Toolkit`, `Generate KMZ Mission for DJI FlightHub 2`):*
 
-| Capability in QGIS Flight Planners | Seen In | Potential Value for Aerial Survey Flight Planner |
+| Capability in QGIS Flight Planners | Status / Seen In | Potential Value for Aerial Survey Flight Planner |
 |---|---|---|
-| **Native DJI WPML `.kmz` waypoint mission export** (executable directly in DJI Pilot 2 / FlightHub 2, not only AOI polygons) | FlyPath, GeoLogic, FlightHub 2 KMZ | **Very High** — pilots can fly pre-computed lines, altitudes, gimbal pitch & triggers directly. |
-| **DEM / online elevation Terrain Following** | FlyPath, GeoFlight, GeoLogic, Flight Planner Refactored | **Very High** — maintains constant AGL and uniform GSD over hills, wadis, and quarries. |
-| **Multi-battery mission splitting** | FlyPath, GeoCad | **High** — splits long sorties cleanly into battery-sized sub-missions with RTH reserve. |
-| **Additional mission geometries** (Double-Grid / Smart Oblique 3D, Orbit/POI, Vertical Facade) | FlyPath, GeoFlight | **Medium–High** — useful for 3D stockpiles, towers, cliffs, and vertical infrastructure. |
-| **Actual overlap heatmap & GSD raster / camera footprints** (pre-flight & post-flight EO check) | Flight Planner Refactored, GeoCad | **Medium** — visualizes real overlap gaps on sloped terrain prior to launch. |
-| **Motion-blur / shutter-interval speed calculator & target-GSD → altitude solver** | GeoFlight, FlyPath | **Easy win** — enter target GSD (e.g., `2.0 cm`) to auto-solve altitude and warn on motion blur. |
-| **Obstacle / NFZ / Max-endurance safety checks** | GeoFly, GeoCad | **Medium** — warns when flight lines intersect restricted zones or exceed endurance. |
+| **Native DJI WPML `.kmz` waypoint mission export** | **Implemented (v1.1.0 / QGIS v0.3.0)** | Pilots can fly pre-computed lines, altitudes, gimbal pitch & shutter triggers directly in Pilot 2 / FlightHub 2. |
+| **Actual overlap heatmap & GSD raster / camera footprints & projection centres** (pre-flight & post-flight EO check) | **Implemented (v1.1.0 / QGIS v0.3.0)** | Visualizes real overlap gaps, GSD variation on DEM slopes, and post-flight EO coverage. |
+| **DEM / online elevation Terrain Following** | Pending (`FlyPath`, `GeoFlight`, `GeoLogic`) | **Very High** — maintains constant AGL and uniform GSD over hills, wadis, and quarries inside WPML `.kmz` exports. |
+| **Multi-battery mission splitting** | Pending (`FlyPath`, `GeoCad`) | **High** — splits long sorties cleanly into battery-sized sub-missions with RTH reserve. |
+| **Additional mission geometries** (Double-Grid / Smart Oblique 3D, Orbit/POI, Vertical Facade) | Pending (`FlyPath`, `GeoFlight`) | **Medium–High** — useful for 3D stockpiles, towers, cliffs, and vertical infrastructure. |
+| **Motion-blur / shutter-interval speed calculator & target-GSD → altitude solver** | Pending (`GeoFlight`, `FlyPath`) | **Easy win** — enter target GSD (e.g., `2.0 cm`) to auto-solve altitude and warn on motion blur. |
+| **Obstacle / NFZ / Max-endurance safety checks** | Pending (`GeoFly`, `GeoCad`) | **Medium** — warns when flight lines intersect restricted zones or exceed endurance. |
 
 ### Existing Unique Strengths
 - Compact 2D equal-area AOI segmentation with exact concave strip balancing (`balanceStrip`) and exact-area bend zones.

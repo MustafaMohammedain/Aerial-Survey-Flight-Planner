@@ -2,6 +2,10 @@
 # Copyright (c) 2026 Mustafa Mohammedain
 """Shared QGIS vector layer conversion, extraction, and auto-styled output builders."""
 
+import math
+import os
+import tempfile
+
 from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
@@ -11,10 +15,11 @@ from qgis.core import (
     QgsGeometry,
     QgsPointXY,
     QgsProject,
+    QgsRasterLayer,
     QgsVectorLayer,
 )
 
-from ..core import crs as crsmod, writers
+from ..core import crs as crsmod, overlap as overlap_mod, writers
 from ..core.colors import range_circle, segment_colors
 from ..core.engine import corridor_lines, flight_lines
 from .compat import (
@@ -24,7 +29,7 @@ from .compat import (
     QVARIANT_INT,
     QVARIANT_STRING,
 )
-from .styling import apply_plan_style
+from .styling import apply_plan_style, style_gsd_raster, style_overlap_raster
 
 
 def qgs_to_rings(geom, to_wgs):
@@ -142,6 +147,42 @@ def line_fields():
     return fields
 
 
+def footprint_fields():
+    fields = QgsFields()
+    for f in (
+        QgsField("id", QVARIANT_STRING),
+        QgsField("segment", QVARIANT_STRING),
+        QgsField("line_no", QVARIANT_INT),
+        QgsField("shot_no", QVARIANT_INT),
+        QgsField("agl_m", QVARIANT_DOUBLE),
+        QgsField("gsd_cm", QVARIANT_DOUBLE),
+        QgsField("yaw_deg", QVARIANT_DOUBLE),
+        QgsField("pitch_deg", QVARIANT_DOUBLE),
+    ):
+        fields.append(f)
+    return fields
+
+
+def center_fields():
+    fields = QgsFields()
+    for f in (
+        QgsField("id", QVARIANT_STRING),
+        QgsField("segment", QVARIANT_STRING),
+        QgsField("line_no", QVARIANT_INT),
+        QgsField("shot_no", QVARIANT_INT),
+        QgsField("lon", QVARIANT_DOUBLE),
+        QgsField("lat", QVARIANT_DOUBLE),
+        QgsField("z_m", QVARIANT_DOUBLE),
+        QgsField("agl_m", QVARIANT_DOUBLE),
+        QgsField("gsd_cm", QVARIANT_DOUBLE),
+        QgsField("yaw_deg", QVARIANT_DOUBLE),
+        QgsField("pitch_deg", QVARIANT_DOUBLE),
+        QgsField("roll_deg", QVARIANT_DOUBLE),
+    ):
+        fields.append(f)
+    return fields
+
+
 def extract_layer_features(layer, selected_only=False, name_field="", transform_context=None):
     """Extract polygon/line features from a QgsVectorLayer as WGS84 engine inputs."""
     if not isinstance(layer, QgsVectorLayer):
@@ -191,31 +232,166 @@ def extract_layer_features(layer, selected_only=False, name_field="", transform_
     return features, src_crs, warnings
 
 
-def build_web_sources_payload(layer, selected_only=False, name_field="", transform_context=None):
-    """Build an app.js `loadSources(res)` payload directly from a QGIS layer."""
-    features, src_crs, warnings = extract_layer_features(
-        layer, selected_only=selected_only, name_field=name_field, transform_context=transform_context
-    )
-    if not features:
-        return {
-            "sources": [],
-            "errors": warnings or ["No valid polygon or route features found in layer."],
-        }
-    crs_label = src_crs.authid() if src_crs and src_crs.isValid() else "EPSG:4326"
-    return {
-        "sources": [
-            {
-                "name": layer.name(),
-                "path": layer.source() or layer.name(),
-                "format": "QGIS Layer",
-                "crs": crs_label,
-                "crsCode": crs_label,
-                "notes": [["info", w] for w in warnings],
-                "features": features,
-            }
-        ],
-        "errors": [],
-    }
+def make_qgis_dem_sampler(raster_layer, transform_context=None):
+    """Build a thread-safe callable (lon, lat) -> elevation (m) for a QGIS DEM raster layer."""
+    if not isinstance(raster_layer, QgsRasterLayer) or not raster_layer.isValid():
+        return None
+    provider = raster_layer.dataProvider().clone()
+    if provider is None or not provider.isValid():
+        return None
+    wgs = QgsCoordinateReferenceSystem("EPSG:4326")
+    dem_crs = raster_layer.crs()
+    tx_ctx = transform_context or QgsProject.instance().transformContext()
+    to_dem = QgsCoordinateTransform(wgs, dem_crs, tx_ctx) if dem_crs.isValid() and dem_crs != wgs else None
+
+    def sampler(lon, lat):
+        pt = QgsPointXY(float(lon), float(lat))
+        if to_dem is not None:
+            pt = to_dem.transform(pt)
+        val, ok = provider.sample(pt, 1)
+        if not ok or val is None or not math.isfinite(val):
+            return None
+        return float(val)
+
+    return sampler
+
+
+def load_overlap_analysis_to_qgis(
+    analysis,
+    target_crs=None,
+    group_name="Aerial Survey Plan",
+    load_centers=True,
+    load_footprints=True,
+    footprint_stride=1,
+    load_overlap=True,
+    load_gsd=True,
+    out_dir=None,
+    prefix="survey",
+    project=None,
+):
+    """Load styled projection centres, camera footprints, overlap heatmap, and GSD GeoTIFF into QGIS."""
+    proj = project or QgsProject.instance()
+    crs = target_crs if (target_crs is not None and target_crs.isValid()) else QgsCoordinateReferenceSystem("EPSG:4326")
+    wgs_crs = QgsCoordinateReferenceSystem("EPSG:4326")
+    from_wgs = QgsCoordinateTransform(wgs_crs, crs, proj.transformContext())
+
+    root = proj.layerTreeRoot()
+    grp = root.findGroup(group_name)
+    if grp is None:
+        grp = root.insertGroup(0, group_name)
+
+    def _replace_in_group(layer_name):
+        to_drop = []
+        for child in list(grp.children()):
+            lyr = child.layer() if hasattr(child, "layer") else None
+            if lyr is not None and lyr.name() == layer_name:
+                to_drop.append(lyr.id())
+        if to_drop:
+            proj.removeMapLayers(to_drop)
+
+    loaded = {}
+    fps = analysis.get("footprints") or []
+    if load_centers and fps:
+        _replace_in_group("Projection centres")
+        cf = center_fields()
+        c_feats = []
+        for fp in fps:
+            f = QgsFeature(cf)
+            f.setGeometry(pt_to_qgs(fp["lon"], fp["lat"], from_wgs))
+            f.setAttributes([
+                fp["id"],
+                fp["segment"],
+                int(fp["line"]),
+                int(fp["shot"]),
+                round(fp["lon"], 9),
+                round(fp["lat"], 9),
+                round(fp["z_m"], 2),
+                round(fp["agl_m"], 2),
+                round(fp["gsd_cm"], 3),
+                round(fp["yaw_deg"], 1),
+                round(fp["pitch_deg"], 1),
+                round(fp.get("roll_deg", 0.0), 1),
+            ])
+            c_feats.append(f)
+        vlc = _make_memory_layer("Point", crs, "Projection centres", cf, c_feats)
+        vlc.dataProvider().createSpatialIndex()
+        apply_plan_style(vlc, "centers")
+        proj.addMapLayer(vlc, False)
+        grp.addLayer(vlc)
+        loaded["centers"] = vlc
+
+    if load_footprints and fps:
+        _replace_in_group("Camera footprints")
+        ff = footprint_fields()
+        stride = max(1, int(footprint_stride or 1))
+        feats = []
+        for fp in fps[::stride]:
+            f = QgsFeature(ff)
+            f.setGeometry(rings_to_qgs_poly([fp["ring_ll"]], from_wgs))
+            f.setAttributes([
+                fp["id"],
+                fp["segment"],
+                int(fp["line"]),
+                int(fp["shot"]),
+                round(fp["agl_m"], 2),
+                round(fp["gsd_cm"], 3),
+                round(fp["yaw_deg"], 1),
+                round(fp["pitch_deg"], 1),
+            ])
+            feats.append(f)
+        vl = _make_memory_layer("MultiPolygon", crs, "Camera footprints", ff, feats)
+        vl.dataProvider().createSpatialIndex()
+        apply_plan_style(vl, "footprints")
+        proj.addMapLayer(vl, False)
+        grp.addLayer(vl)
+        loaded["footprints"] = vl
+
+    target_dir = out_dir if (out_dir and os.path.isdir(out_dir)) else tempfile.mkdtemp(prefix="fp-overlap-")
+    safe_pre = writers.safe_name(prefix, "survey")
+
+    if load_overlap and analysis.get("overlap_grid"):
+        _replace_in_group("Overlap heatmap (images)")
+        ov_path = os.path.join(target_dir, f"{safe_pre} - overlap_count.tif")
+        overlap_mod.write_geotiff_uint16(
+            ov_path,
+            analysis["overlap_grid"],
+            analysis["width"],
+            analysis["height"],
+            analysis["origin_e"],
+            analysis["origin_n"],
+            analysis["cell_m"],
+            analysis["epsg"],
+            nodata=0,
+        )
+        rl_ov = QgsRasterLayer(ov_path, "Overlap heatmap (images)")
+        if rl_ov.isValid():
+            style_overlap_raster(rl_ov)
+            proj.addMapLayer(rl_ov, False)
+            grp.addLayer(rl_ov)
+            loaded["overlap"] = rl_ov
+
+    if load_gsd and analysis.get("gsd_grid"):
+        _replace_in_group("Actual GSD (cm/px)")
+        gsd_path = os.path.join(target_dir, f"{safe_pre} - actual_gsd_cm.tif")
+        overlap_mod.write_geotiff_float32(
+            gsd_path,
+            analysis["gsd_grid"],
+            analysis["width"],
+            analysis["height"],
+            analysis["origin_e"],
+            analysis["origin_n"],
+            analysis["cell_m"],
+            analysis["epsg"],
+        )
+        rl_gsd = QgsRasterLayer(gsd_path, "Actual GSD (cm/px)")
+        if rl_gsd.isValid():
+            st = analysis.get("stats") or {}
+            style_gsd_raster(rl_gsd, st.get("gsd_min_cm", 0.5), st.get("gsd_max_cm", 5.0))
+            proj.addMapLayer(rl_gsd, False)
+            grp.addLayer(rl_gsd)
+            loaded["gsd"] = rl_gsd
+
+    return loaded
 
 
 def _make_memory_layer(geom_str, crs, name, fields, feats):
