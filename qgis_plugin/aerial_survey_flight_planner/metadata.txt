@@ -2,26 +2,24 @@
 name=Aerial Survey Flight Planner
 qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
-description=Plan aerial survey missions professionally: smart flight-block division, automatic GCP and QC point placement, and one-click DJI Pilot 2 KML export for any AOI or corridor.
+description=Plan UAV photogrammetry missions in QGIS: equal-area flight blocks, automated GCP/QC & D-RTK control, native DJI WPML (.kmz) waypoint missions, and pre/post-flight overlap & GSD checks.
 version=0.3.0
 author=Mustafa Mohammedain
 email=mustafazadk@gmail.com
-about=Stop hand-drawing flight blocks and guessing where control goes. Aerial Survey Flight Planner turns your survey area into a complete, field-ready mission plan: evenly sized blocks matched to the area you want per flight, a ground control network laid out for you, and files you can load straight onto the DJI controller.
+about=Stop hand-drawing flight blocks and guessing where control goes. Aerial Survey Flight Planner turns any survey AOI or corridor into a complete, field-ready mission plan with native DJI WPML (.kmz) waypoint missions, automated GCP/QC & D-RTK control, and pre/post-flight overlap & GSD verification.
 
     What you get:
-    - Smart flight blocks: complex areas (L, U and dog-leg shapes) split into compact, equal-area blocks with exact overlap between neighbours.
-    - Corridors too: roads, pipelines and power lines planned as swaths, split by length, with zig-zag GCPs and extra control at sharp bends.
-    - Control done for you: GCPs shared along block edges, QC check points inside the network, and D-RTK base positions that cover each block.
-    - Know before you fly: camera presets (Zenmuse P1, Mavic 3E, Matrice 4E, Phantom 4 RTK) with GSD, line spacing and flight-time estimates.
-    - Field-ready export: DJI Pilot 2 StandardKML blocks plus control point CSV/KML in PSD93 or WGS 84 UTM.
-    - Map-ready results: styled, labelled layers that match the planner's colours, saved inside GeoPackage outputs.
-    - Lightweight: pure Python with no extra installs; runs on QGIS 3.22+ and QGIS 4.
+    - Native DJI WPML (.kmz) & StandardKML export: writes executable wpmz/template.kml + wpmz/waylines.wpml missions ready for DJI Pilot 2 and FlightHub 2 (Matrice 350/300 + P1, Mavic 3E, Matrice 4E), alongside block polygons and controller CSV/KML in globally location-aware regional output CRS (auto-recommends local grids worldwide: WGS 84 UTM, ETRS89, NAD83, GDA2020, and regional datums).
+    - Pre-flight & Post-flight EO Overlap / GSD checks: compute overlap count heatmaps and actual GSD GeoTIFFs with optional QGIS DEM terrain sampling, projection centres, and lightweight camera footprints.
+    - Smart flight blocks & corridors: complex areas (L, U and dog-leg shapes) split into compact, equal-area blocks with exact overlap between neighbours, plus corridor swath planning for roads, pipelines and power lines.
+    - Control done for you: shared edge/junction GCPs, shape-dependent central anchors, interior QC check points, interactive map pin picking, and D-RTK base siting.
+    - Dockable & pinnable native Qt workspace: fast, zero-WebEngine interface with Basic / Advanced setup tabs, direct disk AOI file browser (GPKG, SHP, GeoJSON, KML/KMZ), and scale-adaptive map styling on QGIS 3.22+ and QGIS 4.
 changelog=0.3.0:
-    - Redesigned QGIS UI as a dockable and pinnable native Qt workspace (matching Raster Shifter), with Basic / Advanced Setup tabs, direct disk AOI file browser (...), and zero WebEngine overhead.
-    - Reworked QGIS symbology and labels with scale-adaptive @map_scale marker sizes, prioritized block labels, and scale-gated GCP/QC labels so overview maps stay clutter-free.
-    - Added Location-Aware Top-3 Regional Output CRS (including ONGD17 EPSG:9296/9295, PSD93 EPSG:3440/3439, ETRS89, NAD83, GDA2020, and WGS 84 UTM) shown on Export and Points tables.
     - Added native DJI WPML (.kmz) executable waypoint mission export for DJI Pilot 2 and FlightHub 2 (M350/M300+P1, M3E, M4E).
     - Added Pre-flight & Post-flight EO Overlap Heatmap, Actual GSD GeoTIFF raster, Projection Centres, and Camera Footprints analyzer with optional QGIS DEM terrain sampling.
+    - Added globally location-aware Top-3 Regional Output CRS recommendations on Export and Points tables (auto-detecting local grids worldwide: WGS 84 UTM, ETRS89, NAD83, GDA2020, and regional datums).
+    - Redesigned QGIS UI as a dockable and pinnable native Qt workspace (matching Raster Shifter), with Basic / Advanced Setup tabs, direct disk AOI file browser (...), and zero WebEngine overhead.
+    - Reworked QGIS symbology and labels with scale-adaptive @map_scale marker sizes, prioritized block labels, and scale-gated GCP/QC labels so overview maps stay clutter-free.
     0.2.1:
     - Passes the plugins.qgis.org security and Qt6 scans: KML text escaping no longer imports xml.sax, Qt enums use scoped names (QgsTask.Flag, QFrame.Shape, QMessageBox.StandardButton), and flake8 issues are fixed (no behaviour change).
     - Friendlier plugin description.
@@ -43,7 +41,7 @@ changelog=0.3.0:
     - Includes shape-dependent center GCP anchoring and optional DJI Pilot 2 StandardKML / controller CSV/KML export.
 category=Vector
 icon=icon.png
-tags=uav,drone,photogrammetry,flight planner,gcp,qc,dji pilot 2,kml,rtk,polygon divider,survey,processing,qgis4
+tags=uav,drone,photogrammetry,flight planner,dji,wpml,kmz,dji pilot 2,flighthub 2,gcp,qc,rtk,gsd,overlap,eo,kml,survey,processing,qgis4
 hasProcessingProvider=yes
 experimental=False
 deprecated=False

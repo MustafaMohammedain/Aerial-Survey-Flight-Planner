@@ -10,13 +10,13 @@ Split large UAV photogrammetry AOIs and linear routes into compact, equal-area f
 
 ## Key Features
 
-- **Native Split-Pane Workspace:** Fast, zero-WebEngine PyQt5/PyQt6 dialog with **Setup** on the left and **Segments**, **Points**, **Overlap & EO Check**, and **Export / WPML** tabs on the right while keeping the QGIS map canvas interactive.
+- **Native Split-Pane Workspace:** Fast, zero-WebEngine PyQt5/PyQt6 dialog with **Dock / Float** side-panel docking, **Pin on top**, **Basic / Advanced** Setup tabs, a direct disk AOI file browser (`…`), and **Segments**, **Points**, **Overlap & EO Check**, and **Export / WPML** tabs on the right while keeping the QGIS map canvas interactive.
 - **Smart Flight Blocks & Corridors:** Analytical equal-area 2D segmentation with concave bend zones, exact strip balancing, 4-way aligned cuts, inter-block overlap, and corridor swath planning.
 - **Automated Control Networks:** Shared edge/junction GCPs, shape-dependent center anchor on compact `4+` GCP blocks, interior QC check points, interactive map pin picking, and D-RTK base siting.
 - **Native DJI WPML `.kmz` & StandardKML Export:** Writes executable `WPML Missions for DJI Pilot 2/*.kmz` (`wpmz/template.kml` + `wpmz/waylines.wpml` for M350/M300+P1, M3E, M4E) alongside `Segments for DJI Pilot 2/*.kml` and controller CSV/KML files.
-- **Location-Aware Top-3 Output CRS:** Automatically recommends the top 3 local grids on **Export** and **Points** tables (**PSD93 UTM**, **ONGD17 `EPSG:9296`/`9295`**, **WGS 84 UTM**, ETRS89, NAD83, GDA2020).
+- **Location-Aware Top-3 Output CRS:** Automatically recommends the top 3 local coordinate systems worldwide on **Export** and **Points** tables (**WGS 84 UTM**, **ETRS89**, **NAD83**, **GDA2020**, and regional datums).
 - **Pre-Flight & Post-Flight Overlap / GSD Check:** Generates lightweight **Projection centres**, outline-only **Camera footprints** (with stride & selected-segment options), and color-ramped **Overlap heatmap** (`UInt16`) + **Actual GSD** (`Float32`) GeoTIFFs with optional QGIS DEM terrain sampling or post-flight EO CSVs.
-- **Auto-Styled Map Outputs:** Adjacency-coloured blocks, red GCP triangles (ringed when shared), cyan QC targets, amber D-RTK squares, and persistent GeoPackage/QML styles.
+- **Auto-Styled Map Outputs:** Adjacency-coloured blocks, red GCP triangles (ringed when shared), cyan QC targets, amber D-RTK squares, scale-adaptive `@map_scale` marker sizing, scale-gated control-point labels, and persistent GeoPackage/QML styles.
 
 ## Requirements
 
