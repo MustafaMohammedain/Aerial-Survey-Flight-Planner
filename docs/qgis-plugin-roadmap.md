@@ -8,7 +8,7 @@ This document assesses what is required to bring **Aerial Survey Flight Planner*
 
 - **Supported QGIS Versions:** `qgisMinimumVersion=3.22` and `qgisMaximumVersion=4.99` (covering **QGIS 3.44 LTR** and **QGIS 4.x / Qt6** with a single release; note that `supportsQt6` is deprecated/ignored in QGIS 4 metadata and `qgisMaximumVersion >= 4.0` marks a plugin QGIS 4 ready).
 - **Qt5 / Qt6 Compatibility:** Any UI code must import exclusively through `qgis.PyQt` (using enum scopes cleanly rather than legacy unscoped PyQt5 enum shortcuts). Processing-only algorithms require no custom Qt dialogs at all.
-- **License Compatibility:** The project's [MIT License](../LICENSE) is GPLv2+ compatible and satisfies `plugins.qgis.org` requirements (`LICENSE` included at the plugin zip root).
+- **License Compatibility:** The project's [GNU General Public License v3.0](../LICENSE) (`GPL-3.0-or-later`) is compatible with QGIS (GPLv2+) and satisfies `plugins.qgis.org` requirements (`LICENSE` included at the plugin zip root).
 - **Automated `plugins.qgis.org` Checks:** Uploads are scanned with **Bandit**, **detect-secrets**, **Flake8**, file/binary checks, and **pyqgis4-checker** — meaning the plugin package must contain pure source files, zero local desktop HTTP server/`urllib` plumbing, and no embedded binaries.
 
 ---

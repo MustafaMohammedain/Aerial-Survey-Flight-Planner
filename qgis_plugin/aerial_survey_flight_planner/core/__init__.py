@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Mustafa Mohammedain
 """Core pure-Python planning package for the Aerial Survey Flight Planner QGIS plugin."""
 

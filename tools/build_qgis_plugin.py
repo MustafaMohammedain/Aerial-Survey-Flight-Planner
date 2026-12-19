@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Mustafa Mohammedain
 """Build and validate dist/aerial_survey_flight_planner.zip from qgis_plugin/aerial_survey_flight_planner.
 

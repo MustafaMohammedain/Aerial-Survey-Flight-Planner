@@ -42,4 +42,4 @@ A built-in `max_blocks` pre-flight check (default `500`, `0` up to `2000`) preve
 
 ## License
 
-MIT License.
+GNU General Public License v3.0 or later (`GPL-3.0-or-later`).

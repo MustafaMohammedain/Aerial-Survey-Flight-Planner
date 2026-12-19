@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Mustafa Mohammedain
 """Pure-Python DJI WPML (.kmz) waypoint mission generator for DJI Pilot 2 & FlightHub 2.
 

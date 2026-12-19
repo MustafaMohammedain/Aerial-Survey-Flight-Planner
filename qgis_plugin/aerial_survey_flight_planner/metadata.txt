@@ -48,4 +48,4 @@ deprecated=False
 homepage=https://github.com/MustafaMohammedain/aerial-survey-flight-planner#readme
 repository=https://github.com/MustafaMohammedain/aerial-survey-flight-planner
 tracker=https://github.com/MustafaMohammedain/aerial-survey-flight-planner/issues
-license=GPL-2.0-or-later
+license=GPL-3.0-or-later

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Mustafa Mohammedain
 """Native Qt5/Qt6 non-modal workspace dialog for Aerial Survey Flight Planner inside QGIS."""
 

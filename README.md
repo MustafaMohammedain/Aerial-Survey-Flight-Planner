@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Dependencies-Pure%20Python-2563eb?style=flat-square&logo=python&logoColor=white" alt="Pure Python — Zero External Deps" />
   <img src="https://img.shields.io/badge/Export-DJI%20WPML%20.kmz%20%26%20StandardKML-fa1228?style=flat-square" alt="DJI WPML .kmz & StandardKML" />
   <img src="https://img.shields.io/badge/RustGIS-Plugin%20v1.1.0-0f766e?style=flat-square" alt="RustGIS Plugin" />
-  <img src="https://img.shields.io/badge/License-MIT%20%2F%20GPL--2.0%2B-6b7280?style=flat-square" alt="License MIT / GPL-2.0+" />
+  <img src="https://img.shields.io/badge/License-GPL--3.0%2B-6b7280?style=flat-square" alt="License GPL-3.0+" />
 </p>
 
 <p align="center">
@@ -249,7 +249,7 @@ Flight Planner/
 │   ├── ui/                                   # Native Qt5/Qt6 FlightPlannerDialog, layer_io, styling
 │   ├── plugin.py                             # Toolbar, Vector menu & Processing registration
 │   ├── metadata.txt                          # QGIS Plugin Repository metadata (v0.3.0)
-│   ├── LICENSE                               # GNU GPL v2.0+
+│   ├── LICENSE                               # GNU GPL v3.0
 │   └── README.md                             # Bundled plugin documentation
 ├── rustgis_plugin/                           # RustGIS Desktop & CLI process plugin (v1.1.0)
 ├── tools/
@@ -280,5 +280,5 @@ python -B -m unittest tests.test_flightplanner.TestRegionalCrsWpmlAndOverlap tes
 
 ## License & Author
 
-- **License:** [MIT License](LICENSE) for the repository, Desktop App, and RustGIS plugin; [GNU GPL v2.0 or later](qgis_plugin/aerial_survey_flight_planner/LICENSE) (`GPL-2.0-or-later`) for the QGIS plugin under `qgis_plugin/aerial_survey_flight_planner/`.
+- **License:** [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`) for the entire repository (Desktop App, QGIS plugin, and RustGIS plugin).
 - **Author:** [Mustafa Mohammedain](https://github.com/MustafaMohammedain)

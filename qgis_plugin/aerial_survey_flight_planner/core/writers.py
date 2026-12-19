@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Mustafa Mohammedain
 """Writing a flight plan: StandardKML (DJI Pilot 2), control points KML/CSV, and summaries."""
 import contextlib
