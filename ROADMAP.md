@@ -53,10 +53,10 @@ This file tracks the prioritized engineering roadmap, pending enhancements, and 
 
 ### Phase 3 — Endurance-Budget Sizing & Canvas Sketching
 
-7. **Endurance-Budget Block Sizing (with Safety Reserve Margin)**
-   - Optional helper that computes target **Segment size (km²)** from the selected aircraft's usable battery time rather than nominal spec-sheet flight time:
-     - `usable_min = nominal_endurance_min × (1 − reserve_pct) − transit_overhead_min`
-   - Applies a configurable **RTH / wind / battery-aging reserve margin** (default **25–30%**) plus takeoff, climb/transit, and landing overhead, so equal-area blocks map naturally 1-to-1 to safe single-battery sorties with full GCP/QC coverage.
+7. **Endurance-Budget Block Sizing (with Optional Safety Reserve Margin)**
+   - Optional helper that computes target **Segment size (km²)** from the selected aircraft's battery time:
+     - `usable_min = endurance_min × (1 − reserve_pct) − transit_overhead_min`
+   - Includes an **optional** configurable **RTH / wind / battery-aging reserve margin** (e.g., `25–30%` preset, or `0%` / disabled) plus takeoff, climb/transit, and landing overhead — so pilots entering their own real-world sortie time don't double-deduct a reserve, while those starting from nominal spec-sheet endurance can enable it.
 
 8. **Quick Canvas AOI Sketch Tool (QGIS Plugin)**
    - Lightweight **Draw** button beside the file picker in **Input AOI** (`QgsRubberBand`) to sketch a temporary memory polygon directly on the QGIS canvas without pre-creating a scratch layer.
