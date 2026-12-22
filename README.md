@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="flightplanner/web/icon.svg" alt="Aerial Survey Flight Planner logo" width="96" height="96" />
+  <img src="flightplanner/web/icon-animated.svg" alt="Aerial Survey Flight Planner logo" width="96" height="96" />
 </p>
 
 <h1 align="center">Aerial Survey Flight Planner</h1>
